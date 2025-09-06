@@ -1,0 +1,125 @@
+<div class="app-container">
+  <!-- Header -->
+  <mat-toolbar color="primary" class="app-header">
+    <mat-icon class="header-icon">3d_rotation</mat-icon>
+    <span class="app-title">{{ title }}</span>
+    <span class="spacer"></span>
+
+    <!-- Header actions -->
+    <div class="header-actions">
+      <button 
+        mat-stroked-button 
+        *ngIf="conversionResponse" 
+        (click)="newConversion()"
+        class="header-button">
+        <mat-icon>add</mat-icon>
+        New Conversion
+      </button>
+
+      <button 
+        mat-stroked-button 
+        *ngIf="conversionResponse?.glbData" 
+        (click)="downloadGlb()"
+        class="header-button">
+        <mat-icon>download</mat-icon>
+        Download GLB
+      </button>
+    </div>
+  </mat-toolbar>
+
+  <!-- Main content -->
+  <div class="app-content">
+    <!-- Tabs for Upload/View -->
+    <mat-tab-group 
+      [(selectedIndex)]="selectedTabIndex" 
+      (selectedTabChange)="onTabChanged($event.index)"
+      class="main-tabs">
+
+      <!-- Upload Tab -->
+      <mat-tab label="Upload & Convert">
+        <ng-template matTabContent>
+          <div class="tab-content upload-tab">
+            <div class="upload-section">
+              <h2>Convert SVG to GLB</h2>
+              <p class="section-description">
+                Upload an SVG file to convert it into a 3D GLB model. 
+                The converter will extrude your 2D shapes into 3D geometry.
+              </p>
+
+              <app-file-upload 
+                (fileConverted)="onFileConverted($event)"
+                (fileAnalyzed)="onFileAnalyzed($event)">
+              </app-file-upload>
+            </div>
+
+            <!-- Recent conversion info -->
+            <div *ngIf="conversionResponse" class="conversion-summary">
+              <h3>Last Conversion</h3>
+              <div class="summary-grid">
+                <div class="summary-item">
+                  <mat-icon class="summary-icon success">check_circle</mat-icon>
+                  <div class="summary-details">
+                    <h4>{{ conversionResponse.fileName }}</h4>
+                    <p>{{ formatFileSize(conversionResponse.fileSize) }} • 
+                       {{ conversionResponse.processingTimeMs }}ms</p>
+                  </div>
+                  <button mat-icon-button (click)="selectedTabIndex = 1">
+                    <mat-icon>visibility</mat-icon>
+                  </button>
+                </div>
+
+                <div class="stats-row">
+                  <div class="stat">
+                    <span class="stat-number">{{ conversionResponse.stats.elementsProcessed }}</span>
+                    <span class="stat-label">Elements</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-number">{{ conversionResponse.stats.vertexCount.toLocaleString() }}</span>
+                    <span class="stat-label">Vertices</span>
+                  </div>
+                  <div class="stat">
+                    <span class="stat-number">{{ conversionResponse.stats.triangleCount.toLocaleString() }}</span>
+                    <span class="stat-label">Triangles</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </ng-template>
+      </mat-tab>
+
+      <!-- 3D Viewer Tab -->
+      <mat-tab label="3D Viewer" [disabled]="!conversionResponse">
+        <ng-template matTabContent>
+          <div class="tab-content viewer-tab">
+            <app-glb-viewer 
+              [conversionResponse]="conversionResponse"
+              [showControls]="true">
+            </app-glb-viewer>
+          </div>
+        </ng-template>
+      </mat-tab>
+    </mat-tab-group>
+  </div>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <div class="footer-content">
+      <p>
+        <mat-icon class="footer-icon">info</mat-icon>
+        Built with Angular, Three.js, and ASP.NET Core • 
+        Supports SVG paths, shapes, and basic transformations
+      </p>
+      <div class="footer-links">
+        <a href="https://github.com" target="_blank" mat-button>
+          <mat-icon>code</mat-icon>
+          Source Code
+        </a>
+        <a href="https://threejs.org" target="_blank" mat-button>
+          <mat-icon>3d_rotation</mat-icon>
+          Three.js
+        </a>
+      </div>
+    </div>
+  </footer>
+</div>

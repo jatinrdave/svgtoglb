@@ -1,0 +1,40 @@
+{
+  "backend": {
+    "SvgToGlbConverter.Api": [
+      "Controllers/SvgConverterController.cs",
+      "Services/ISvgParserService.cs",
+      "Services/SvgParserService.cs",
+      "Services/IMeshGeneratorService.cs",
+      "Services/MeshGeneratorService.cs",
+      "Services/IGlbExporterService.cs",
+      "Services/GlbExporterService.cs",
+      "Models/SvgElement.cs",
+      "Models/SvgPath.cs",
+      "Models/ConversionRequest.cs",
+      "Models/ConversionResponse.cs",
+      "Program.cs",
+      "SvgToGlbConverter.Api.csproj"
+    ]
+  },
+  "frontend": {
+    "svg-glb-viewer": [
+      "src/app/components/file-upload/file-upload.component.ts",
+      "src/app/components/file-upload/file-upload.component.html",
+      "src/app/components/file-upload/file-upload.component.css",
+      "src/app/components/glb-viewer/glb-viewer.component.ts",
+      "src/app/components/glb-viewer/glb-viewer.component.html",
+      "src/app/components/glb-viewer/glb-viewer.component.css",
+      "src/app/services/svg-converter.service.ts",
+      "src/app/models/conversion-response.model.ts",
+      "src/app/app.component.ts",
+      "src/app/app.component.html",
+      "package.json",
+      "angular.json"
+    ]
+  },
+  "shared": [
+    "README.md",
+    "ARCHITECTURE.md",
+    "SETUP_GUIDE.md"
+  ]
+}
