@@ -2,6 +2,26 @@
   <div class="viewer-header" *ngIf="showControls">
     <h3>3D Model Viewer</h3>
     <div class="viewer-actions">
+      <button mat-stroked-button (click)="forceDisplayModel()" class="action-button">
+        <mat-icon>visibility</mat-icon>
+        Force Display
+      </button>
+      <button mat-stroked-button (click)="addTestCube()" class="action-button">
+        <mat-icon>cube</mat-icon>
+        Test Cube
+      </button>
+      <button mat-stroked-button (click)="debugRenderer()" class="action-button">
+        <mat-icon>bug_report</mat-icon>
+        Debug
+      </button>
+      <button mat-stroked-button (click)="addBoundingBox()" class="action-button">
+        <mat-icon>crop_free</mat-icon>
+        Bounding Box
+      </button>
+      <button mat-stroked-button (click)="toggleHierarchy()" class="action-button">
+        <mat-icon>account_tree</mat-icon>
+        Hierarchy
+      </button>
       <button mat-stroked-button (click)="resetView()" class="action-button">
         <mat-icon>center_focus_strong</mat-icon>
         Reset View
@@ -40,6 +60,43 @@
       </div>
     </div>
 
+    <!-- Hierarchy Panel -->
+    <div class="hierarchy-panel" *ngIf="showHierarchy && hierarchyNodes.length > 0">
+      <div class="hierarchy-header">
+        <h4>
+          <mat-icon style="margin-right: 8px; font-size: 20px;">account_tree</mat-icon>
+          Hierarchy
+        </h4>
+        <button mat-icon-button (click)="toggleHierarchy()" class="close-button">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="hierarchy-content">
+        <div class="hierarchy-tree">
+          <div *ngFor="let node of hierarchyNodes" class="hierarchy-node">
+            <div class="node-item" [class.has-children]="node.children.length > 0">
+              <button mat-icon-button (click)="toggleNodeVisibility(node)" class="visibility-button" [class.visible]="node.visible">
+                <mat-icon>{{ node.visible ? 'visibility' : 'visibility_off' }}</mat-icon>
+              </button>
+              <span class="node-name" [title]="node.name">{{ node.name }}</span>
+              <span class="node-type">{{ node.type }}</span>
+            </div>
+            <div *ngIf="node.children.length > 0" class="node-children">
+              <div *ngFor="let child of node.children" class="hierarchy-node child-node">
+                <div class="node-item">
+                  <button mat-icon-button (click)="toggleNodeVisibility(child)" class="visibility-button" [class.visible]="child.visible">
+                    <mat-icon>{{ child.visible ? 'visibility' : 'visibility_off' }}</mat-icon>
+                  </button>
+                  <span class="node-name" [title]="child.name">{{ child.name }}</span>
+                  <span class="node-type">{{ child.type }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Controls Panel -->
     <div class="controls-panel" *ngIf="showControls && currentModel">
       <div class="control-section">
@@ -67,17 +124,17 @@
       <div class="control-section">
         <h4>Display</h4>
         <div class="control-group">
-          <mat-checkbox [(ngModel)]="showWireframe" (change)="onWireframeToggle()">
+          <mat-checkbox [checked]="showWireframe" (change)="onWireframeToggle($event)">
             Wireframe
           </mat-checkbox>
 
-          <mat-checkbox [(ngModel)]="autoRotate">
+          <mat-checkbox [checked]="autoRotate" (change)="onAutoRotateToggle($event)">
             Auto Rotate
           </mat-checkbox>
 
           <div class="color-control">
             <label>Background:</label>
-            <input type="color" [(ngModel)]="backgroundColor" (change)="onBackgroundColorChange()">
+            <input type="color" [value]="backgroundColor" (change)="onBackgroundColorChange($event)">
           </div>
         </div>
       </div>
@@ -88,11 +145,11 @@
           <div class="slider-control">
             <label>Ambient Light:</label>
             <mat-slider 
-              [(ngModel)]="ambientLightIntensity" 
               min="0" 
               max="2" 
               step="0.1"
-              (input)="onAmbientLightChange()">
+              (input)="onAmbientLightChange($event)">
+              <input matSliderThumb [value]="ambientLightIntensity">
             </mat-slider>
             <span class="slider-value">{{ ambientLightIntensity.toFixed(1) }}</span>
           </div>
@@ -100,11 +157,11 @@
           <div class="slider-control">
             <label>Directional Light:</label>
             <mat-slider 
-              [(ngModel)]="directionalLightIntensity" 
               min="0" 
               max="3" 
               step="0.1"
-              (input)="onDirectionalLightChange()">
+              (input)="onDirectionalLightChange($event)">
+              <input matSliderThumb [value]="directionalLightIntensity">
             </mat-slider>
             <span class="slider-value">{{ directionalLightIntensity.toFixed(1) }}</span>
           </div>

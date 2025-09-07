@@ -185,6 +185,11 @@ public class SvgConverterController : ControllerBase
                 return BadRequest("Extrusion depth must be greater than 0");
             }
 
+            if (request.CurveResolution < 3 || request.CurveResolution > 100)
+            {
+                return BadRequest("Curve resolution must be between 3 and 100");
+            }
+
             _logger.LogInformation("Starting SVG content to GLB conversion");
 
             // Validate SVG format
@@ -204,7 +209,7 @@ public class SvgConverterController : ControllerBase
             var options = new ConversionOptions
             {
                 OptimizeMesh = true,
-                GenerateNormals = request.GenerateBackFaces,
+                GenerateNormals = true,
                 GenerateUVCoordinates = true,
                 SimplificationTolerance = 0.01f
             };
