@@ -1,0 +1,134 @@
+<div class="upload-container">
+  <!-- File Drop Zone -->
+  <div 
+    class="drop-zone"
+    [class.drag-over]="isDragOver"
+    [class.has-file]="selectedFile"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onDrop($event)"
+    (click)="fileInput.click()">
+
+    <input 
+      #fileInput
+      type="file"
+      [accept]="acceptedFileTypes"
+      (change)="onFileSelected($event)"
+      style="display: none;">
+
+    <div class="drop-zone-content">
+      <div *ngIf="!selectedFile" class="upload-text">
+        <mat-icon class="upload-icon">cloud_upload</mat-icon>
+        <h3>Drop SVG file here or click to browse</h3>
+        <p>Supported formats: .svg (max 10MB)</p>
+      </div>
+
+      <div *ngIf="selectedFile" class="file-info">
+        <div class="file-details">
+          <mat-icon class="file-icon">description</mat-icon>
+          <div class="file-text">
+            <h4>{{ selectedFile.name }}</h4>
+            <p>{{ formatFileSize(selectedFile.size) }}</p>
+          </div>
+        </div>
+        <button mat-icon-button (click)="removeFile(); $event.stopPropagation()" class="remove-file" title="Remove file">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- File Analysis -->
+  <div *ngIf="showAnalysis && fileAnalysis" class="file-analysis">
+    <h3>File Analysis</h3>
+    <div class="analysis-grid">
+      <div class="analysis-item">
+        <label>Dimensions:</label>
+        <span>{{ fileAnalysis.dimensions.width }} × {{ fileAnalysis.dimensions.height }}</span>
+      </div>
+      <div class="analysis-item">
+        <label>Elements:</label>
+        <span>{{ fileAnalysis.elements.total }}</span>
+      </div>
+      <div class="analysis-item" *ngFor="let type of fileAnalysis.elements.byType">
+        <label>{{ type.type }}:</label>
+        <span>{{ type.count }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Conversion Options -->
+  <div class="conversion-options">
+    <div class="basic-options">
+      <mat-form-field appearance="outline" class="option-field">
+        <mat-label>Extrusion Depth</mat-label>
+        <input matInput type="number" [(ngModel)]="extrusionDepth" min="0.1" max="10" step="0.1">
+        <mat-hint>How thick the 3D model should be</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="option-field">
+        <mat-label>Material Color</mat-label>
+        <input matInput type="color" [(ngModel)]="materialColor">
+        <mat-hint>Color of the 3D model</mat-hint>
+      </mat-form-field>
+    </div>
+
+    <button mat-button (click)="toggleAdvancedOptions()" class="toggle-advanced">
+      <mat-icon>{{ showAdvancedOptions ? 'expand_less' : 'expand_more' }}</mat-icon>
+      {{ showAdvancedOptions ? 'Hide' : 'Show' }} Advanced Options
+    </button>
+
+    <div *ngIf="showAdvancedOptions" class="advanced-options">
+      <div class="slider-field">
+        <label class="slider-label">Curve Resolution: {{ curveResolution }}</label>
+        <mat-slider 
+          [min]="3" 
+          [max]="50" 
+          [step]="1" 
+          [discrete]="true"
+          [showTickMarks]="true">
+          <input matSliderThumb [(ngModel)]="curveResolution">
+        </mat-slider>
+        <div class="slider-hint">Higher values = smoother curves</div>
+      </div>
+
+      <mat-form-field appearance="outline" class="option-field">
+        <mat-label>Scale Factor</mat-label>
+        <input matInput type="number" [(ngModel)]="scale" min="0.1" max="10" step="0.1">
+        <mat-hint>Scale the entire model (1.0 = original size)</mat-hint>
+      </mat-form-field>
+    </div>
+  </div>
+
+  <!-- Conversion Controls -->
+  <div class="conversion-controls">
+    <button 
+      mat-raised-button 
+      color="primary" 
+      [disabled]="!selectedFile || isUploading"
+      (click)="convertFile()"
+      class="convert-button">
+      <mat-icon *ngIf="!isUploading">3d_rotation</mat-icon>
+      <mat-icon *ngIf="isUploading" class="spinning">hourglass_empty</mat-icon>
+      {{ isUploading ? 'Converting...' : 'Convert to GLB' }}
+    </button>
+
+    <button 
+      mat-stroked-button 
+      *ngIf="selectedFile && !isUploading"
+      (click)="analyzeFile()"
+      class="analyze-button">
+      <mat-icon>analytics</mat-icon>
+      Analyze SVG
+    </button>
+  </div>
+
+  <!-- Progress Bar -->
+  <div *ngIf="isUploading || conversionProgress > 0" class="progress-container">
+    <mat-progress-bar 
+      mode="determinate" 
+      [value]="conversionProgress">
+    </mat-progress-bar>
+    <p class="progress-text">{{ conversionStatus }} ({{ conversionProgress }}%)</p>
+  </div>
+</div>

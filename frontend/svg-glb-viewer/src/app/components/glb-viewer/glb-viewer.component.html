@@ -1,0 +1,144 @@
+<div class="viewer-container">
+  <div class="viewer-header" *ngIf="showControls">
+    <h3>3D Model Viewer</h3>
+    <div class="viewer-actions">
+      <button mat-stroked-button (click)="resetView()" class="action-button">
+        <mat-icon>center_focus_strong</mat-icon>
+        Reset View
+      </button>
+      <button mat-stroked-button (click)="takeScreenshot()" class="action-button">
+        <mat-icon>camera_alt</mat-icon>
+        Screenshot
+      </button>
+      <button mat-raised-button color="primary" (click)="downloadModel()" class="action-button"
+              [disabled]="!conversionResponse?.glbData">
+        <mat-icon>download</mat-icon>
+        Download GLB
+      </button>
+    </div>
+  </div>
+
+  <div class="viewer-main">
+    <!-- 3D Viewport -->
+    <div class="renderer-container" #rendererContainer>
+      <!-- Loading overlay -->
+      <div *ngIf="isLoading" class="loading-overlay">
+        <div class="loading-spinner"></div>
+        <p>Loading 3D model...</p>
+      </div>
+
+      <!-- Error overlay -->
+      <div *ngIf="hasError" class="error-overlay">
+        <div class="error-icon">⚠️</div>
+        <p>{{ errorMessage }}</p>
+      </div>
+
+      <!-- Empty state -->
+      <div *ngIf="!conversionResponse && !isLoading && !hasError" class="empty-state">
+        <div class="empty-icon">📐</div>
+        <p>Upload an SVG file to see the 3D preview</p>
+      </div>
+    </div>
+
+    <!-- Controls Panel -->
+    <div class="controls-panel" *ngIf="showControls && currentModel">
+      <div class="control-section">
+        <h4>Model Info</h4>
+        <div class="model-stats">
+          <div class="stat-item">
+            <span class="stat-label">Vertices:</span>
+            <span class="stat-value">{{ modelStats.vertices.toLocaleString() }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Triangles:</span>
+            <span class="stat-value">{{ modelStats.triangles.toLocaleString() }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Dimensions:</span>
+            <span class="stat-value">
+              {{ modelStats.boundingBox.width }} × 
+              {{ modelStats.boundingBox.height }} × 
+              {{ modelStats.boundingBox.depth }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <h4>Display</h4>
+        <div class="control-group">
+          <mat-checkbox [(ngModel)]="showWireframe" (change)="onWireframeToggle()">
+            Wireframe
+          </mat-checkbox>
+
+          <mat-checkbox [(ngModel)]="autoRotate">
+            Auto Rotate
+          </mat-checkbox>
+
+          <div class="color-control">
+            <label>Background:</label>
+            <input type="color" [(ngModel)]="backgroundColor" (change)="onBackgroundColorChange()">
+          </div>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <h4>Lighting</h4>
+        <div class="control-group">
+          <div class="slider-control">
+            <label>Ambient Light:</label>
+            <mat-slider 
+              [(ngModel)]="ambientLightIntensity" 
+              min="0" 
+              max="2" 
+              step="0.1"
+              (input)="onAmbientLightChange()">
+            </mat-slider>
+            <span class="slider-value">{{ ambientLightIntensity.toFixed(1) }}</span>
+          </div>
+
+          <div class="slider-control">
+            <label>Directional Light:</label>
+            <mat-slider 
+              [(ngModel)]="directionalLightIntensity" 
+              min="0" 
+              max="3" 
+              step="0.1"
+              (input)="onDirectionalLightChange()">
+            </mat-slider>
+            <span class="slider-value">{{ directionalLightIntensity.toFixed(1) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-section" *ngIf="conversionResponse">
+        <h4>Conversion Details</h4>
+        <div class="conversion-info">
+          <div class="info-item">
+            <span class="info-label">File:</span>
+            <span class="info-value">{{ conversionResponse.fileName }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Size:</span>
+            <span class="info-value">{{ formatFileSize(conversionResponse.fileSize) }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Processing Time:</span>
+            <span class="info-value">{{ conversionResponse.processingTimeMs }}ms</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Elements:</span>
+            <span class="info-value">{{ conversionResponse.stats.elementsProcessed }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile-friendly controls -->
+  <div class="mobile-controls" *ngIf="showControls && currentModel">
+    <button mat-fab color="primary" (click)="resetView()" class="mobile-fab">
+      <mat-icon>center_focus_strong</mat-icon>
+    </button>
+  </div>
+</div>

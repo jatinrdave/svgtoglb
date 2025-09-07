@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 150 150">
+  <!-- Test polyline element -->
+  <polyline points="20,20 50,30 80,20 110,40 140,30" stroke="blue" stroke-width="3" fill="lightblue"/>
+  <!-- Test rectangle for comparison -->
+  <rect x="10" y="60" width="130" height="30" fill="green"/>
+</svg>

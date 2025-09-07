@@ -1,0 +1,119 @@
+/* You can add global styles to this file, and also import other style files */
+
+html, body { 
+  height: 100%; 
+  margin: 0; 
+  font-family: Roboto, "Helvetica Neue", sans-serif; 
+}
+
+.mat-elevation-z8 {
+  box-shadow: 0px 5px 5px -3px rgba(0, 0, 0, 0.2),
+              0px 8px 10px 1px rgba(0, 0, 0, 0.14),
+              0px 3px 14px 2px rgba(0, 0, 0, 0.12);
+}
+
+.upload-area {
+  border: 2px dashed #ccc;
+  border-radius: 8px;
+  padding: 40px;
+  text-align: center;
+  margin: 20px 0;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.upload-area:hover {
+  border-color: #3f51b5;
+  background-color: #f5f5f5;
+}
+
+.upload-area.dragover {
+  border-color: #3f51b5;
+  background-color: #e3f2fd;
+}
+
+.upload-area .upload-icon {
+  font-size: 48px !important;
+  width: 48px !important;
+  height: 48px !important;
+  color: #666;
+  margin-bottom: 16px;
+  display: block;
+}
+
+.mat-icon {
+  vertical-align: middle;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Fix for Material Icons spacing */
+.mat-button .mat-icon,
+.mat-raised-button .mat-icon,
+.mat-stroked-button .mat-icon {
+  margin-right: 8px;
+  margin-left: 0;
+}
+
+.mat-icon-button .mat-icon {
+  margin: 0;
+}
+
+.file-icon {
+  font-size: 24px !important;
+  width: 24px !important;
+  height: 24px !important;
+  margin-right: 8px;
+}
+
+.viewer-container {
+  width: 100%;
+  height: 500px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.controls-panel {
+  padding: 16px;
+  background-color: #f5f5f5;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.control-group {
+  margin-bottom: 16px;
+}
+
+.control-group:last-child {
+  margin-bottom: 0;
+}
+
+.mat-slider {
+  width: 100%;
+}
+
+.conversion-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.conversion-options .mat-form-field {
+  flex: 1;
+  min-width: 200px;
+}
+
+@media (max-width: 768px) {
+  .conversion-options {
+    flex-direction: column;
+  }
+  
+  .conversion-options .mat-form-field {
+    width: 100%;
+  }
+}
+

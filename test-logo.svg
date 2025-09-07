@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <!-- Blue rectangle with rounded corners -->
+  <rect x="50" y="50" width="100" height="60" fill="#2196F3" rx="10"/>
+  
+  <!-- Red circle -->
+  <circle cx="100" cy="140" r="25" fill="#F44336"/>
+  
+  <!-- Green triangle path -->
+  <path d="M 80 30 Q 100 10 120 30 L 100 40 Z" fill="#4CAF50"/>
+  
+  <!-- Yellow star -->
+  <path d="M100,15 L103,25 L113,25 L105,32 L108,42 L100,36 L92,42 L95,32 L87,25 L97,25 Z" fill="#FFC107"/>
+</svg>

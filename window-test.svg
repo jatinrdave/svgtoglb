@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">
+  <!-- Simplified window structure for testing -->
+  <rect x="100" y="100" width="800" height="800" fill="white" stroke="black" stroke-width="5"/>
+  <rect x="120" y="120" width="760" height="360" fill="lightblue" stroke="black" stroke-width="2"/>
+  <rect x="120" y="500" width="760" height="360" fill="lightblue" stroke="black" stroke-width="2"/>
+  <line x1="500" y1="120" x2="500" y2="480" stroke="black" stroke-width="3"/>
+  <line x1="120" y1="500" x2="880" y2="500" stroke="black" stroke-width="3"/>
+</svg>

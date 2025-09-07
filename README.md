@@ -39,7 +39,7 @@ dotnet restore
 dotnet run
 ```
 
-The API will start at `https://localhost:7001`
+The API will start at `http://localhost:6600`
 
 ### Frontend Setup
 ```bash
@@ -48,7 +48,7 @@ npm install
 ng serve
 ```
 
-The Angular app will start at `http://localhost:4200`
+The Angular app will start at `http://localhost:5600`
 
 ## 📁 Project Structure
 
