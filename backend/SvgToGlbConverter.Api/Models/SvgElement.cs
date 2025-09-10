@@ -88,6 +88,13 @@ public class SvgRectangle : SvgElement
 
         return points;
     }
+
+    public override List<Vector2> ToStrokePoints(int resolution = 10)
+    {
+        // For stroke, use the same points as fill but they will be extruded with minimal depth
+        // This creates thin stroke appearance without complex geometry
+        return ToPoints(resolution);
+    }
 }
 
 /// <summary>
@@ -171,8 +178,8 @@ public class SvgLine : SvgElement
             var perpX = -dy;
             var perpY = dx;
             
-            // Use actual stroke width, with minimum thickness for visibility
-            var halfThickness = Math.Max(StrokeWidth / 2.0f, 6.0f);
+            // Use actual stroke width, with very small minimum thickness for thin lines
+            var halfThickness = Math.Max(StrokeWidth / 2.0f, 0.5f);
             
             // Create rectangle around the line
             points.Add(new Vector2(X1 + perpX * halfThickness, Y1 + perpY * halfThickness));
@@ -183,7 +190,7 @@ public class SvgLine : SvgElement
         else
         {
             // Degenerate line - create a small square
-            var halfThickness = Math.Max(StrokeWidth / 2.0f, 6.0f);
+            var halfThickness = Math.Max(StrokeWidth / 2.0f, 0.5f);
             points.Add(new Vector2(X1 - halfThickness, Y1 - halfThickness));
             points.Add(new Vector2(X1 + halfThickness, Y1 - halfThickness));
             points.Add(new Vector2(X1 + halfThickness, Y1 + halfThickness));
@@ -203,6 +210,13 @@ public class SvgPolygon : SvgElement
 
     public override List<Vector2> ToPoints(int resolution = 10)
     {
+        return new List<Vector2>(Points);
+    }
+
+    public override List<Vector2> ToStrokePoints(int resolution = 10)
+    {
+        // For stroke, use the same points as fill but they will be extruded with minimal depth
+        // This creates thin stroke appearance without complex geometry
         return new List<Vector2>(Points);
     }
 }

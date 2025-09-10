@@ -31,8 +31,9 @@ public interface IMeshGeneratorService
     /// </summary>
     /// <param name="points">2D points</param>
     /// <param name="depth">Extrusion depth</param>
+    /// <param name="zOffset">Z-axis offset for layering</param>
     /// <returns>3D mesh vertices and indices</returns>
-    (List<Vector3> vertices, List<int> indices) ExtrudeShape(List<Vector2> points, float depth);
+    (List<Vector3> vertices, List<int> indices) ExtrudeShape(List<Vector2> points, float depth, float zOffset = 0.0f);
 
     /// <summary>
     /// Optimize mesh by merging duplicate vertices

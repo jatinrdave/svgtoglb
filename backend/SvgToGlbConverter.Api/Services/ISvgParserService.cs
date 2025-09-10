@@ -15,6 +15,12 @@ public interface ISvgParserService
     Task<List<SvgElement>> ParseSvgAsync(string svgContent);
 
     /// <summary>
+    /// Get gradient definitions from the last parsed SVG
+    /// </summary>
+    /// <returns>Dictionary of gradient definitions</returns>
+    Dictionary<string, GradientInfo> GetGradientDefinitions();
+
+    /// <summary>
     /// Validate SVG content format
     /// </summary>
     /// <param name="svgContent">SVG content to validate</param>

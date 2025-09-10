@@ -90,6 +90,11 @@ public class SvgParserService : ISvgParserService
         return elements;
     }
 
+    public Dictionary<string, GradientInfo> GetGradientDefinitions()
+    {
+        return _gradientDefinitions;
+    }
+
     public bool IsValidSvg(string svgContent)
     {
         try

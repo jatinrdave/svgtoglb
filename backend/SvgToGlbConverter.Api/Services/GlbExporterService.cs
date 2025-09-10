@@ -195,7 +195,7 @@ public class GlbExporterService : IGlbExporterService
         // Dark red material for window frame (#65000B) - Wood/metal frame
         materials["#65000B"] = new MaterialBuilder("DarkRedFrameMaterial")
             .WithMetallicRoughnessShader()
-            .WithBaseColor(new Vector4(0.4f, 0.0f, 0.04f, 1.0f))
+            .WithBaseColor(new Vector4(0.396f, 0.0f, 0.043f, 1.0f)) // Precise RGB for #65000B
             .WithMetallicRoughness(0.1f, 0.6f); // Slightly metallic, medium roughness
             
         // Blue material for glass panes (#00BFFF) - Clear glass
@@ -213,7 +213,7 @@ public class GlbExporterService : IGlbExporterService
         // White material for profile elements (#FFFFFF) - White frame/profile
         materials["#FFFFFF"] = new MaterialBuilder("WhiteProfileMaterial")
             .WithMetallicRoughnessShader()
-            .WithBaseColor(new Vector4(1.0f, 1.0f, 1.0f, 1.0f)) // Pure white
+            .WithBaseColor(new Vector4(0.95f, 0.95f, 0.95f, 1.0f)) // Slightly off-white for better visibility
             .WithMetallicRoughness(0.0f, 0.3f); // Matte finish
             
         // Add comprehensive materials for all possible colors
@@ -318,7 +318,7 @@ public class GlbExporterService : IGlbExporterService
         // White material for background - Matte paper/background
         materials["white"] = new MaterialBuilder("WhiteBackgroundMaterial")
             .WithMetallicRoughnessShader()
-            .WithBaseColor(new Vector4(1.0f, 1.0f, 1.0f, 1.0f))
+            .WithBaseColor(new Vector4(0.95f, 0.95f, 0.95f, 1.0f)) // Slightly off-white for better visibility
             .WithMetallicRoughness(0.0f, 0.7f); // High roughness for matte background
             
         // Default material
