@@ -1,0 +1,12 @@
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\SvgToGlbConverter.csproj.AssemblyReference.cache
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\SvgToGlbConverter.GeneratedMSBuildEditorConfig.editorconfig
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\SvgToGlbConverter.AssemblyInfoInputs.cache
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\SvgToGlbConverter.AssemblyInfo.cs
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\SvgToGlbConverter.csproj.CoreCompileInputs.cache
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\bin\Debug\net9.0\SvgToGlbConverter.deps.json
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\bin\Debug\net9.0\SvgToGlbConverter.dll
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\bin\Debug\net9.0\SvgToGlbConverter.pdb
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\SvgToGlbConverter.dll
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\refint\SvgToGlbConverter.dll
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\SvgToGlbConverter.pdb
+D:\AIProject\cursor2\svgtoglb\backend\SvgToGlbService\obj\Debug\net9.0\ref\SvgToGlbConverter.dll

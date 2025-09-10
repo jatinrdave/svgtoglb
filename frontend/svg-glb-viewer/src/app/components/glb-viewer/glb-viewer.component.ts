@@ -50,6 +50,11 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
   // Hierarchy properties
   hierarchyNodes: HierarchyNode[] = [];
   showHierarchy = false;
+  selectedNode: HierarchyNode | null = null;
+  showMeshDetails = false;
+  
+  // SVG Preview properties
+  showSvgPreview = true;
 
   // Model and lighting
   public currentModel: THREE.Group | null = null;
@@ -62,6 +67,19 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
   directionalLightIntensity = 0.8;
   autoRotate = false;
   backgroundColor = '#f0f0f0';
+  
+  // Model scaling and positioning controls
+  modelScale = 1.0;
+  modelPosition = { x: 0, y: 0, z: 0 };
+  modelRotation = { x: 0, y: 0, z: 0 };
+  
+  // Stable scaling system - store original bounding box
+  private originalBoundingBox: THREE.Box3 | null = null;
+  private originalScale = 1.0;
+  private isInitialScaleSet = false;
+  
+  // Math reference for template
+  Math = Math;
 
   // Model info
   modelStats = {
@@ -81,7 +99,7 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
     if (this.conversionResponse) {
       // Defer model loading to avoid change detection errors
       setTimeout(() => {
-        this.loadModel();
+      this.loadModel();
       }, 0);
     }
   }
@@ -91,7 +109,7 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
       if (this.conversionResponse) {
         // Defer model loading to avoid change detection errors
         setTimeout(() => {
-          this.loadModel();
+        this.loadModel();
         }, 0);
       }
     }
@@ -283,7 +301,7 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
     if (this.currentModel) {
       console.log('Adding wrapped model to scene...');
       this.scene.add(this.currentModel);
-      
+
       // Now the wrapped model should be centered
       const finalBox = new THREE.Box3().setFromObject(this.currentModel);
       const finalCenter = finalBox.getCenter(new THREE.Vector3());
@@ -446,26 +464,59 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
   private centerAndScaleModel(): void {
     if (!this.currentModel) return;
 
-    console.log('Scaling model (already centered)...');
+    console.log('Centering and scaling model...');
 
-    // Get bounding box of the already-centered model
-    const box = new THREE.Box3().setFromObject(this.currentModel);
+    // Get bounding box of ALL geometry (including hidden meshes)
+    const box = this.getStableBoundingBox();
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
 
-    console.log('Model bounding box:', { center, size });
+    console.log('Stable model bounding box:', { center, size });
 
-    // Scale the model to fit in view
+    // Calculate optimal scale based on model dimensions
     const maxDimension = Math.max(size.x, size.y, size.z);
-    console.log('Max dimension:', maxDimension);
+    const minDimension = Math.min(size.x, size.y, size.z);
+    const avgDimension = (size.x + size.y + size.z) / 3;
+    
+    console.log('Model dimensions:', { max: maxDimension, min: minDimension, avg: avgDimension });
     
     if (maxDimension > 0) {
-      // Scale to fit within a reasonable view size
-      const targetSize = 5; // Target size for the model
+      // Dynamic target size based on model characteristics
+      let targetSize: number;
+      
+      // For very small models, use larger target size
+      if (maxDimension < 10) {
+        targetSize = 15; // Small models get bigger display
+      } else if (maxDimension < 100) {
+        targetSize = 12; // Medium models get moderate display
+      } else if (maxDimension < 1000) {
+        targetSize = 8;  // Large models get smaller display
+      } else {
+        targetSize = 5;  // Very large models get minimal display
+      }
+      
+      // Calculate scale factor
       const scale = targetSize / maxDimension;
+      this.modelScale = scale;
+      this.originalScale = scale;
+      
+      // Store the original bounding box for stable scaling
+      this.originalBoundingBox = box.clone();
+      this.isInitialScaleSet = true;
+      
+      // Apply initial scale
       this.currentModel.scale.setScalar(scale);
-      console.log('Applied scale:', scale);
+      console.log('Applied initial scale:', scale, 'target size:', targetSize);
+      
+      // Center the model at origin
+      this.currentModel.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+      console.log('Centered model at:', this.currentModel.position);
     }
+
+    // Reset rotation to default
+    this.currentModel.rotation.set(0, 0, 0);
+    this.modelRotation = { x: 0, y: 0, z: 0 };
+    this.modelPosition = { x: 0, y: 0, z: 0 };
 
     // Ensure model is visible and force update
     this.currentModel.visible = true;
@@ -473,7 +524,6 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
     
     console.log('Final model position:', this.currentModel.position);
     console.log('Final model scale:', this.currentModel.scale);
-    console.log('Final model center after scaling:', center);
     
     // Force render after positioning
     setTimeout(() => {
@@ -486,22 +536,46 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
 
     console.log('Updating camera position...');
 
+    // Get the bounding box of the scaled model
     const box = new THREE.Box3().setFromObject(this.currentModel);
     const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+
+    // Calculate optimal camera distance based on model size
     const maxDimension = Math.max(size.x, size.y, size.z);
-
+    const minDimension = Math.min(size.x, size.y, size.z);
+    
     console.log('Model size for camera positioning:', size);
+    console.log('Model center:', center);
+    
+    // Dynamic camera distance based on model characteristics
+    let distance: number;
+    
+    if (maxDimension < 5) {
+      distance = maxDimension * 4; // Small models need closer camera
+    } else if (maxDimension < 20) {
+      distance = maxDimension * 3; // Medium models use standard distance
+    } else {
+      distance = maxDimension * 2.5; // Large models need farther camera
+    }
+    
+    // Ensure minimum distance for very small models
+    distance = Math.max(distance, 10);
 
-    // Position camera based on model size
-    const distance = Math.max(maxDimension * 2, 5); // Minimum distance of 5
-    this.camera.position.set(distance, distance * 0.8, distance);
-    this.camera.lookAt(0, 0, 0);
-    this.controls.target.set(0, 0, 0);
+    // Position camera closer to the model center for better initial view
+    this.camera.position.set(center.x + distance * 0.5, center.y + distance * 0.3, center.z + distance * 0.7);
+    this.camera.lookAt(center);
+
+    // Update controls target and limits - Allow much closer zoom
+    this.controls.target.copy(center);
+    this.controls.minDistance = distance * 0.1; // Allow much closer zoom
+    this.controls.maxDistance = distance * 10; // Allow further zoom out
     this.controls.update();
 
     console.log('Camera positioned at:', this.camera.position);
-    console.log('Camera looking at:', this.controls.target);
-    console.log('Model position:', this.currentModel.position);
+    console.log('Camera looking at:', center);
+    console.log('Camera distance:', distance);
+    console.log('Camera limits:', { min: this.controls.minDistance, max: this.controls.maxDistance });
   }
 
   private animate(): void {
@@ -629,15 +703,25 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
       this.scene.remove(existingBox);
     }
     
-    // Add bounding box helper
-    const boxHelper = new THREE.BoxHelper(this.currentModel, 0xffff00); // Yellow color
-    boxHelper.name = 'boundingBoxHelper';
-    this.scene.add(boxHelper);
+    // Add bounding box helper for visible geometry only
+    const visibleBoxHelper = this.createVisibleGeometryBoundingBox();
+    if (visibleBoxHelper) {
+      visibleBoxHelper.name = 'boundingBoxHelper';
+      this.scene.add(visibleBoxHelper);
+      
+      // Focus camera on visible geometry
+      this.focusOnVisibleGeometry();
+    } else {
+      // Fallback to full model bounding box if no visible geometry
+      const boxHelper = new THREE.BoxHelper(this.currentModel, 0xffff00);
+      boxHelper.name = 'boundingBoxHelper';
+      this.scene.add(boxHelper);
+    }
     
     // Force render
     this.renderer.render(this.scene, this.camera);
     
-    console.log('Bounding box helper added');
+    console.log('Bounding box helper added for visible geometry');
     console.log('Scene children count:', this.scene.children.length);
   }
 
@@ -724,17 +808,252 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
 
   resetView(): void {
     if (this.currentModel) {
+      // Reset model position and scale
+      this.currentModel.position.set(0, 0, 0);
+      this.currentModel.rotation.set(0, 0, 0);
+      this.currentModel.scale.setScalar(1);
+
+      // Re-center and scale the model
+      this.centerAndScaleModel();
+
+      // Reset camera
       this.updateCameraPosition();
+      
       // Force a render to ensure the model is visible
       this.renderer.render(this.scene, this.camera);
       
-      // Additional debugging for reset view
-      console.log('Reset view - Model state:', {
-        visible: this.currentModel.visible,
-        position: this.currentModel.position,
-        scale: this.currentModel.scale
-      });
+      console.log('View reset complete');
     }
+  }
+
+  zoomIn(): void {
+    if (!this.camera || !this.controls) return;
+    
+    // Move camera closer to the target
+    const direction = new THREE.Vector3();
+    this.camera.getWorldDirection(direction);
+    direction.negate(); // Reverse direction to move towards target
+    
+    const zoomDistance = 0.5; // Zoom in by this amount
+    this.camera.position.add(direction.multiplyScalar(zoomDistance));
+    
+    // Ensure we don't go below minimum distance
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    if (distance < this.controls.minDistance) {
+      this.camera.position.copy(this.controls.target.clone().add(direction.multiplyScalar(this.controls.minDistance)));
+    }
+    
+    this.controls.update();
+    console.log('Zoomed in, distance:', distance);
+  }
+
+  zoomOut(): void {
+    if (!this.camera || !this.controls) return;
+    
+    // Move camera away from the target
+    const direction = new THREE.Vector3();
+    this.camera.getWorldDirection(direction);
+    direction.negate(); // Reverse direction to move away from target
+    
+    const zoomDistance = 0.5; // Zoom out by this amount
+    this.camera.position.add(direction.multiplyScalar(zoomDistance));
+    
+    // Ensure we don't go above maximum distance
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    if (distance > this.controls.maxDistance) {
+      this.camera.position.copy(this.controls.target.clone().add(direction.multiplyScalar(this.controls.maxDistance)));
+    }
+    
+    this.controls.update();
+    console.log('Zoomed out, distance:', distance);
+  }
+
+  // Generic model manipulation methods
+  setModelScale(scale: number): void {
+    if (!this.currentModel) return;
+    
+    // Clamp scale to reasonable limits
+    scale = Math.max(0.1, Math.min(scale, 10));
+    
+    this.modelScale = scale;
+    this.currentModel.scale.setScalar(scale);
+    this.currentModel.updateMatrixWorld(true);
+    
+    // Update the original scale for stable scaling
+    if (this.isInitialScaleSet) {
+      this.originalScale = scale;
+    }
+    
+    console.log('Model scale set to:', scale);
+  }
+
+  setModelPosition(x: number, y: number, z: number): void {
+    if (!this.currentModel) return;
+    
+    this.modelPosition = { x, y, z };
+    this.currentModel.position.set(x, y, z);
+    this.currentModel.updateMatrixWorld(true);
+    
+    console.log('Model position set to:', { x, y, z });
+  }
+
+  setModelRotation(x: number, y: number, z: number): void {
+    if (!this.currentModel) return;
+    
+    this.modelRotation = { x, y, z };
+    this.currentModel.rotation.set(x, y, z);
+    this.currentModel.updateMatrixWorld(true);
+    
+    console.log('Model rotation set to:', { x, y, z });
+  }
+
+  // Generic method to apply orientation correction
+  applyOrientationCorrection(): void {
+    if (!this.currentModel) return;
+    
+    console.log('Applying orientation correction...');
+    
+    // Apply 180-degree rotation around Y-axis to fix orientation
+    this.currentModel.rotation.y += Math.PI;
+    this.modelRotation.y += Math.PI;
+    
+    this.currentModel.updateMatrixWorld(true);
+    
+    console.log('Orientation correction applied');
+  }
+
+  // Get stable bounding box that includes ALL geometry (visible and hidden)
+  private getStableBoundingBox(): THREE.Box3 {
+    if (!this.currentModel) return new THREE.Box3();
+
+    const box = new THREE.Box3();
+    
+    // Traverse all children and include their geometry regardless of visibility
+    this.currentModel.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        if (mesh.geometry) {
+          // Temporarily make mesh visible to get accurate bounding box
+          const wasVisible = mesh.visible;
+          mesh.visible = true;
+          
+          // Get geometry bounding box
+          const geometryBox = new THREE.Box3().setFromObject(mesh);
+          box.union(geometryBox);
+          
+          // Restore original visibility
+          mesh.visible = wasVisible;
+        }
+      }
+    });
+
+    return box;
+  }
+
+  // Update model scale when mesh visibility changes
+  private updateModelScaleOnVisibilityChange(): void {
+    if (!this.currentModel || !this.isInitialScaleSet || !this.originalBoundingBox) return;
+
+    // Maintain the original scale regardless of visible geometry
+    const currentScale = this.currentModel.scale.x;
+    const targetScale = this.originalScale;
+    
+    if (Math.abs(currentScale - targetScale) > 0.001) {
+      this.currentModel.scale.setScalar(targetScale);
+      this.modelScale = targetScale;
+      this.currentModel.updateMatrixWorld(true);
+      
+      console.log('Restored stable scale:', targetScale);
+    }
+  }
+
+  // Create bounding box helper for visible geometry only
+  private createVisibleGeometryBoundingBox(): THREE.BoxHelper | null {
+    if (!this.currentModel) return null;
+
+    // Create a temporary group containing only visible meshes
+    const visibleGroup = new THREE.Group();
+    let hasVisibleGeometry = false;
+
+    this.currentModel.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh && child.visible) {
+        // Clone the visible mesh to the temporary group
+        const clonedMesh = child.clone();
+        clonedMesh.position.copy(child.position);
+        clonedMesh.rotation.copy(child.rotation);
+        clonedMesh.scale.copy(child.scale);
+        visibleGroup.add(clonedMesh);
+        hasVisibleGeometry = true;
+      }
+    });
+
+    if (!hasVisibleGeometry) {
+      return null;
+    }
+
+    // Create bounding box helper for the visible geometry
+    const boxHelper = new THREE.BoxHelper(visibleGroup, 0x00ff00); // Green color for visible geometry
+    return boxHelper;
+  }
+
+  // Focus camera on visible geometry
+  focusOnVisibleGeometry(): void {
+    if (!this.currentModel) return;
+
+    // Calculate bounding box of visible geometry
+    const visibleBox = new THREE.Box3();
+    let hasVisibleGeometry = false;
+
+    this.currentModel.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh && child.visible) {
+        const childBox = new THREE.Box3().setFromObject(child);
+        visibleBox.union(childBox);
+        hasVisibleGeometry = true;
+      }
+    });
+
+    if (!hasVisibleGeometry) {
+      console.log('No visible geometry to focus on');
+      return;
+    }
+
+    const size = visibleBox.getSize(new THREE.Vector3());
+    const center = visibleBox.getCenter(new THREE.Vector3());
+
+    console.log('Focusing on visible geometry:', { center, size });
+
+    // Calculate optimal camera distance for visible geometry
+    const maxDimension = Math.max(size.x, size.y, size.z);
+    let distance: number;
+
+    if (maxDimension < 5) {
+      distance = maxDimension * 6; // Closer for small visible geometry
+    } else if (maxDimension < 20) {
+      distance = maxDimension * 4; // Standard distance
+    } else {
+      distance = maxDimension * 3; // Farther for large visible geometry
+    }
+
+    // Ensure minimum distance
+    distance = Math.max(distance, 5);
+
+    // Position camera closer to the visible geometry center
+    this.camera.position.set(
+      center.x + distance * 0.5,
+      center.y + distance * 0.3,
+      center.z + distance * 0.7
+    );
+    this.camera.lookAt(center);
+
+    // Update controls target and limits - Allow much closer zoom
+    this.controls.target.copy(center);
+    this.controls.minDistance = distance * 0.05; // Allow very close zoom
+    this.controls.maxDistance = distance * 10; // Allow further zoom out
+    this.controls.update();
+
+    console.log('Camera focused on visible geometry at:', this.camera.position);
+    console.log('Looking at:', center);
+    console.log('Distance:', distance);
   }
 
   downloadModel(): void {
@@ -799,7 +1118,11 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
     }
   }
 
-  toggleNodeVisibility(node: HierarchyNode): void {
+  toggleNodeVisibility(node: HierarchyNode, event?: Event): void {
+    if (event) {
+      event.stopPropagation(); // Prevent triggering node selection
+    }
+    
     if (node.object) {
       node.object.visible = !node.object.visible;
       node.visible = node.object.visible;
@@ -807,9 +1130,98 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
       // Update children visibility
       this.updateChildrenVisibility(node);
       
+      // Maintain stable scale when visibility changes
+      this.updateModelScaleOnVisibilityChange();
+      
       // Force render
       this.renderer.render(this.scene, this.camera);
     }
+  }
+
+  selectNode(node: HierarchyNode): void {
+    this.selectedNode = node;
+    this.showMeshDetails = true;
+    
+    // Highlight the selected mesh in the 3D view
+    this.highlightSelectedMesh(node);
+    
+    console.log('Selected node:', node.name, node);
+  }
+
+  closeMeshDetails(): void {
+    this.showMeshDetails = false;
+    this.selectedNode = null;
+    
+    // Remove highlight from 3D view
+    this.removeMeshHighlight();
+  }
+
+  toggleSvgPreview(): void {
+    this.showSvgPreview = !this.showSvgPreview;
+  }
+
+  private highlightSelectedMesh(node: HierarchyNode): void {
+    // Remove existing highlight
+    this.removeMeshHighlight();
+    
+    if (node.object && (node.object as THREE.Mesh).isMesh) {
+      const mesh = node.object as THREE.Mesh;
+      
+      // Store original material
+      (mesh as any).originalMaterial = mesh.material;
+      
+      // Create highlight material
+      const highlightMaterial = new THREE.MeshBasicMaterial({
+        color: 0x00ff00,
+        transparent: true,
+        opacity: 0.3,
+        wireframe: false
+      });
+      
+      mesh.material = highlightMaterial;
+      mesh.renderOrder = 1000; // Render on top
+      
+      console.log('Highlighted mesh:', node.name);
+    }
+  }
+
+  private removeMeshHighlight(): void {
+    if (this.currentModel) {
+      this.currentModel.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh && (child as any).originalMaterial) {
+          (child as THREE.Mesh).material = (child as any).originalMaterial;
+          child.renderOrder = 0;
+          delete (child as any).originalMaterial;
+        }
+      });
+    }
+  }
+
+  // Helper methods for template
+  getMeshGeometry(selectedNode: HierarchyNode | null): any {
+    if (!selectedNode?.object) return null;
+    return (selectedNode.object as any).geometry;
+  }
+
+  getMeshMaterial(selectedNode: HierarchyNode | null): any {
+    if (!selectedNode?.object) return null;
+    return (selectedNode.object as any).material;
+  }
+
+  getVertexCount(geometry: any): number {
+    if (!geometry?.attributes?.position) return 0;
+    return geometry.attributes.position.count;
+  }
+
+  getFaceCount(geometry: any): number {
+    if (!geometry) return 0;
+    const indexCount = geometry.index?.count || geometry.attributes?.position?.count || 0;
+    return Math.floor(indexCount / 3);
+  }
+
+  getMaterialColor(material: any): string {
+    if (!material?.color) return '#000000';
+    return '#' + material.color.getHexString();
   }
 
   private updateChildrenVisibility(node: HierarchyNode): void {

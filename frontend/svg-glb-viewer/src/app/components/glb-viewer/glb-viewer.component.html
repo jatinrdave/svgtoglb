@@ -26,6 +26,14 @@
         <mat-icon>center_focus_strong</mat-icon>
         Reset View
       </button>
+      <button mat-stroked-button (click)="zoomIn()" class="action-button">
+        <mat-icon>zoom_in</mat-icon>
+        Zoom In
+      </button>
+      <button mat-stroked-button (click)="zoomOut()" class="action-button">
+        <mat-icon>zoom_out</mat-icon>
+        Zoom Out
+      </button>
       <button mat-stroked-button (click)="takeScreenshot()" class="action-button">
         <mat-icon>camera_alt</mat-icon>
         Screenshot
@@ -41,6 +49,22 @@
   <div class="viewer-main">
     <!-- 3D Viewport -->
     <div class="renderer-container" #rendererContainer>
+      <!-- SVG Preview Overlay -->
+      <div *ngIf="conversionResponse?.svgPreviewUrl" class="svg-preview-overlay">
+        <div class="preview-header">
+          <span class="preview-title">SVG Preview</span>
+          <button mat-icon-button (click)="toggleSvgPreview()" class="preview-toggle">
+            <mat-icon>{{ showSvgPreview ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+        </div>
+        <div *ngIf="showSvgPreview" class="preview-content">
+          <img 
+            [src]="conversionResponse?.svgPreviewUrl" 
+            class="preview-image"
+            alt="SVG Preview">
+        </div>
+      </div>
+
       <!-- Loading overlay -->
       <div *ngIf="isLoading" class="loading-overlay">
         <div class="loading-spinner"></div>
@@ -63,10 +87,10 @@
     <!-- Hierarchy Panel -->
     <div class="hierarchy-panel" *ngIf="showHierarchy && hierarchyNodes.length > 0">
       <div class="hierarchy-header">
-        <h4>
-          <mat-icon style="margin-right: 8px; font-size: 20px;">account_tree</mat-icon>
-          Hierarchy
-        </h4>
+        <div class="header-content">
+          <mat-icon class="header-icon">account_tree</mat-icon>
+          <h4>Hierarchy</h4>
+        </div>
         <button mat-icon-button (click)="toggleHierarchy()" class="close-button">
           <mat-icon>close</mat-icon>
         </button>
@@ -74,24 +98,131 @@
       <div class="hierarchy-content">
         <div class="hierarchy-tree">
           <div *ngFor="let node of hierarchyNodes" class="hierarchy-node">
-            <div class="node-item" [class.has-children]="node.children.length > 0">
-              <button mat-icon-button (click)="toggleNodeVisibility(node)" class="visibility-button" [class.visible]="node.visible">
-                <mat-icon>{{ node.visible ? 'visibility' : 'visibility_off' }}</mat-icon>
-              </button>
-              <span class="node-name" [title]="node.name">{{ node.name }}</span>
-              <span class="node-type">{{ node.type }}</span>
+            <div class="node-item" 
+                 [class.selected]="selectedNode === node"
+                 [class.has-children]="node.children.length > 0"
+                 (click)="selectNode(node)">
+              <div class="node-controls">
+                <button mat-icon-button 
+                        (click)="toggleNodeVisibility(node, $event)" 
+                        class="visibility-button"
+                        [class.visible]="node.visible"
+                        [class.hidden]="!node.visible">
+                  <mat-icon>{{ node.visible ? 'visibility' : 'visibility_off' }}</mat-icon>
+                </button>
+              </div>
+              <div class="node-info">
+                <span class="node-name" [title]="node.name">{{ node.name }}</span>
+                <span class="node-type">{{ node.type }}</span>
+              </div>
             </div>
             <div *ngIf="node.children.length > 0" class="node-children">
               <div *ngFor="let child of node.children" class="hierarchy-node child-node">
-                <div class="node-item">
-                  <button mat-icon-button (click)="toggleNodeVisibility(child)" class="visibility-button" [class.visible]="child.visible">
-                    <mat-icon>{{ child.visible ? 'visibility' : 'visibility_off' }}</mat-icon>
-                  </button>
-                  <span class="node-name" [title]="child.name">{{ child.name }}</span>
-                  <span class="node-type">{{ child.type }}</span>
+                <div class="node-item" 
+                     [class.selected]="selectedNode === child"
+                     (click)="selectNode(child)">
+                  <div class="node-controls">
+                    <button mat-icon-button 
+                            (click)="toggleNodeVisibility(child, $event)" 
+                            class="visibility-button"
+                            [class.visible]="child.visible"
+                            [class.hidden]="!child.visible">
+                      <mat-icon>{{ child.visible ? 'visibility' : 'visibility_off' }}</mat-icon>
+                    </button>
+                  </div>
+                  <div class="node-info">
+                    <span class="node-name" [title]="child.name">{{ child.name }}</span>
+                    <span class="node-type">{{ child.type }}</span>
+                  </div>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mesh Details Panel -->
+    <div class="mesh-details-panel" *ngIf="showMeshDetails && selectedNode">
+      <div class="details-header">
+        <div class="header-content">
+          <mat-icon class="header-icon">info</mat-icon>
+          <h4>Mesh Details</h4>
+        </div>
+        <button mat-icon-button (click)="closeMeshDetails()" class="close-button">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="details-content">
+        <div class="detail-section">
+          <h5>Basic Information</h5>
+          <div class="detail-item">
+            <span class="detail-label">Name:</span>
+            <span class="detail-value">{{ selectedNode.name }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Type:</span>
+            <span class="detail-value">{{ selectedNode.object?.type || 'Unknown' }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Visible:</span>
+            <span class="detail-value" [class.visible]="selectedNode.visible" [class.hidden]="!selectedNode.visible">
+              {{ selectedNode.visible ? 'Yes' : 'No' }}
+            </span>
+          </div>
+        </div>
+        
+        <div class="detail-section" *ngIf="selectedNode.object">
+          <h5>Transform</h5>
+          <div class="detail-item">
+            <span class="detail-label">Position:</span>
+            <span class="detail-value">
+              {{ selectedNode.object.position.x.toFixed(2) }}, 
+              {{ selectedNode.object.position.y.toFixed(2) }}, 
+              {{ selectedNode.object.position.z.toFixed(2) }}
+            </span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Rotation:</span>
+            <span class="detail-value">
+              {{ (selectedNode.object.rotation.x * 180 / Math.PI).toFixed(1) }}°, 
+              {{ (selectedNode.object.rotation.y * 180 / Math.PI).toFixed(1) }}°, 
+              {{ (selectedNode.object.rotation.z * 180 / Math.PI).toFixed(1) }}°
+            </span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Scale:</span>
+            <span class="detail-value">
+              {{ selectedNode.object.scale.x.toFixed(2) }}, 
+              {{ selectedNode.object.scale.y.toFixed(2) }}, 
+              {{ selectedNode.object.scale.z.toFixed(2) }}
+            </span>
+          </div>
+        </div>
+
+        <div class="detail-section" *ngIf="getMeshGeometry(selectedNode)">
+          <h5>Geometry</h5>
+          <div class="detail-item">
+            <span class="detail-label">Vertices:</span>
+            <span class="detail-value">{{ getVertexCount(getMeshGeometry(selectedNode)) }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Faces:</span>
+            <span class="detail-value">{{ getFaceCount(getMeshGeometry(selectedNode)) }}</span>
+          </div>
+        </div>
+
+        <div class="detail-section" *ngIf="getMeshMaterial(selectedNode)">
+          <h5>Material</h5>
+          <div class="detail-item">
+            <span class="detail-label">Type:</span>
+            <span class="detail-value">{{ getMeshMaterial(selectedNode).type }}</span>
+          </div>
+          <div class="detail-item" *ngIf="getMeshMaterial(selectedNode).color">
+            <span class="detail-label">Color:</span>
+            <span class="detail-value color-preview" [style.background-color]="getMaterialColor(getMeshMaterial(selectedNode))">
+              {{ getMaterialColor(getMeshMaterial(selectedNode)) }}
+            </span>
           </div>
         </div>
       </div>
@@ -135,6 +266,50 @@
           <div class="color-control">
             <label>Background:</label>
             <input type="color" [value]="backgroundColor" (change)="onBackgroundColorChange($event)">
+          </div>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <h4>Model Controls</h4>
+        <div class="control-group">
+          <div class="slider-control">
+            <label>Scale:</label>
+            <mat-slider 
+              min="0.1" 
+              max="5" 
+              step="0.1"
+              (input)="setModelScale($any($event).value)">
+              <input matSliderThumb [value]="modelScale">
+            </mat-slider>
+            <span class="slider-value">{{ modelScale.toFixed(1) }}x</span>
+          </div>
+
+          <div class="slider-control">
+            <label>Rotation Y:</label>
+            <mat-slider 
+              min="0" 
+              max="6.28" 
+              step="0.1"
+              (input)="setModelRotation(modelRotation.x, $any($event).value, modelRotation.z)">
+              <input matSliderThumb [value]="modelRotation.y">
+            </mat-slider>
+            <span class="slider-value">{{ (modelRotation.y * 180 / Math.PI).toFixed(0) }}°</span>
+          </div>
+
+          <div class="button-controls">
+            <button mat-stroked-button (click)="applyOrientationCorrection()" class="control-button">
+              <mat-icon>rotate_right</mat-icon>
+              Fix Orientation
+            </button>
+            <button mat-stroked-button (click)="resetView()" class="control-button">
+              <mat-icon>refresh</mat-icon>
+              Reset View
+            </button>
+            <button mat-stroked-button (click)="focusOnVisibleGeometry()" class="control-button">
+              <mat-icon>zoom_in</mat-icon>
+              Focus Visible
+            </button>
           </div>
         </div>
       </div>

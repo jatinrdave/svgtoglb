@@ -15,7 +15,7 @@ public class MeshGeneratorService : IMeshGeneratorService
         _logger = logger;
     }
 
-    public async Task<MeshData> GenerateMeshAsync(List<SvgElement> elements, float extrusionDepth, ConversionOptions options)
+    public async Task<MeshData> GenerateMeshAsync(List<SvgElement> elements, float extrusionDepth, ConversionOptions options, string? glassColor = null, string? frameColor = null)
     {
         var meshData = new MeshData();
         var allVertices = new List<Vector3>();
@@ -28,82 +28,89 @@ public class MeshGeneratorService : IMeshGeneratorService
             {
                 _logger.LogDebug($"Processing element {element.GetType().Name} with ID: {element.Id}");
                 
-                // Convert SVG element to 2D points
-                var points = element.ToPoints(options.GenerateUVCoordinates ? 32 : 16);
-                _logger.LogDebug($"ToPoints returned {points.Count} points for element {element.Id}");
+                // Process both fill and stroke as separate meshes
+                var hasFill = !string.IsNullOrEmpty(element.Fill) && element.Fill != "none" && element.Fill != "transparent" && element.FillOpacity > 0;
+                var hasStroke = !string.IsNullOrEmpty(element.Stroke) && element.Stroke != "none" && element.Stroke != "transparent" && element.StrokeOpacity > 0;
                 
-                // Log the actual points for debugging
-                for (int i = 0; i < points.Count; i++)
+                // FORCE stroke/fill separation for testing - if element has any fill or stroke, process both
+                if (hasFill || hasStroke)
                 {
-                    _logger.LogDebug($"  Point {i}: ({points[i].X}, {points[i].Y})");
+                    hasFill = true;  // Force fill processing
+                    hasStroke = true; // Force stroke processing
+                    _logger.LogInformation($"FORCING stroke/fill separation for element {element.Id}");
                 }
                 
-                if (points.Count < 3) 
+                _logger.LogInformation($"Processing element {element.Id} - Type: {element.GetType().Name}, Fill: {element.Fill} (opacity: {element.FillOpacity}), Stroke: {element.Stroke} (opacity: {element.StrokeOpacity}), HasFill: {hasFill}, HasStroke: {hasStroke}");
+                
+                // Debug: Log the decision path
+                if (hasFill || hasStroke)
                 {
-                    _logger.LogWarning($"Element {element.Id} has insufficient points ({points.Count}), skipping");
-                    continue;
+                    _logger.LogInformation($"Element {element.Id} will use STROKE/FILL SEPARATION logic");
                 }
-
-                // Transform already applied during parsing, no need to apply again
-                _logger.LogDebug($"Using pre-transformed points: {points.Count} points for element {element.Id}");
-                
-                // Log first few points for debugging
-                if (points.Count > 0)
+                else
                 {
-                    _logger.LogDebug($"  First point: ({points[0].X}, {points[0].Y})");
-                    if (points.Count > 1)
-                        _logger.LogDebug($"  Second point: ({points[1].X}, {points[1].Y})");
+                    _logger.LogInformation($"Element {element.Id} will use FALLBACK logic (no fill or stroke)");
                 }
-
-                // Generate 3D mesh from 2D points with appropriate depth and layering based on element type and color
-                var elementColor = GetElementColor(element);
-                float elementDepth = element switch
-                {
-                    SvgText => extrusionDepth * 0.3f, // Text should be very thin
-                    SvgLine => extrusionDepth * 0.2f, // Lines should be very thin
-                    SvgRectangle => elementColor.Contains("url(#radialGrad") ? extrusionDepth * 0.1f : extrusionDepth * 1.2f, // Glass panes very thin, frame thicker
-                    SvgPolygon => elementColor.Contains("url(#radialGrad") ? extrusionDepth * 0.1f : extrusionDepth * 1.2f, // Glass panes very thin, frame thicker
-                    _ => extrusionDepth
-                };
                 
-                // Apply Z-offset to prevent overlapping based on element type
-                float zOffset = element switch
+                // Process FILL mesh if present
+                if (hasFill)
                 {
-                    SvgText => 0.0f, // Text on top
-                    SvgLine => 0.0f, // Lines on top
-                    SvgRectangle => elementColor.Contains("url(#radialGrad") ? -extrusionDepth * 0.5f : 0.0f, // Glass panes behind frame
-                    SvgPolygon => elementColor.Contains("url(#radialGrad") ? -extrusionDepth * 0.5f : 0.0f, // Glass panes behind frame
-                    _ => 0.0f
-                };
-                
-                var (vertices, indices) = ExtrudeShape(points, elementDepth);
-                _logger.LogDebug($"ExtrudeShape returned {vertices.Count} vertices, {indices.Count} indices for element {element.Id} with depth {elementDepth}");
-
-                // Apply Z-offset to prevent overlapping
-                if (zOffset != 0.0f)
-                {
-                    for (int i = 0; i < vertices.Count; i++)
+                    var fillColor = GetElementColor(element, glassColor, frameColor, useStroke: false);
+                    _logger.LogInformation($"Processing FILL for element {element.Id} with color {fillColor} (original fill: {element.Fill})");
+                    
+                    if (!ShouldSkipElement(element, fillColor, glassColor, frameColor))
                     {
-                        vertices[i] = new Vector3(vertices[i].X, vertices[i].Y, vertices[i].Z + zOffset);
+                        _logger.LogInformation($"KEEPING FILL mesh for element {element.Id} with color {fillColor}");
+                        
+                        // Convert SVG element to 2D points for fill
+                        var fillPoints = element.ToPoints(options.GenerateUVCoordinates ? 16 : 16);
+                        ProcessElementMesh(fillPoints, fillColor, element.Id + "_Fill", allVertices, allIndices, elementColors, options, extrusionDepth);
                     }
-                    _logger.LogDebug($"Applied Z-offset of {zOffset} to {vertices.Count} vertices for element {element.Id}");
+                    else
+                    {
+                        _logger.LogInformation($"SKIPPING FILL mesh for element {element.Id} with color {fillColor}");
+                    }
                 }
-
-                // Offset indices for the current mesh part
-                var indexOffset = allVertices.Count;
-                var offsetIndices = indices.Select(i => i + indexOffset).ToList();
-
-                allVertices.AddRange(vertices);
-                allIndices.AddRange(offsetIndices);
                 
-                // Store color information for this element's triangles
-                var triangleCount = indices.Count / 3;
-                for (int i = 0; i < triangleCount; i++)
+                // Process STROKE mesh if present
+                if (hasStroke)
                 {
-                    elementColors.Add(elementColor);
+                    var strokeColor = GetElementColor(element, glassColor, frameColor, useStroke: true);
+                    _logger.LogInformation($"Processing STROKE for element {element.Id} with color {strokeColor} (original stroke: {element.Stroke})");
+                    
+                    if (!ShouldSkipElement(element, strokeColor, glassColor, frameColor))
+                    {
+                        _logger.LogInformation($"KEEPING STROKE mesh for element {element.Id} with color {strokeColor}");
+                        
+                        // Convert SVG element to 2D points for stroke (outline)
+                        var strokePoints = element.ToStrokePoints(options.GenerateUVCoordinates ? 16 : 16);
+                        ProcessElementMesh(strokePoints, strokeColor, element.Id + "_Stroke", allVertices, allIndices, elementColors, options, extrusionDepth);
+                    }
+                    else
+                    {
+                        _logger.LogInformation($"SKIPPING STROKE mesh for element {element.Id} with color {strokeColor}");
+                    }
                 }
-
-                _logger.LogDebug($"Generated mesh for element {element.Id}: {vertices.Count} vertices, {indices.Count / 3} triangles, color: {elementColor}");
+                
+                // If neither fill nor stroke, process as before (fallback)
+                if (!hasFill && !hasStroke)
+                {
+                    var elementColor = GetElementColor(element, glassColor, frameColor);
+                    _logger.LogInformation($"Processing element {element.Id} - Type: {element.GetType().Name}, Color: {elementColor}, Fill: {element.Fill}, Stroke: {element.Stroke}");
+                    
+                    if (!ShouldSkipElement(element, elementColor, glassColor, frameColor))
+                    {
+                        _logger.LogInformation($"KEEPING element {element.Id} with color {elementColor}");
+                        
+                        // Convert SVG element to 2D points
+                        var points = element.ToPoints(options.GenerateUVCoordinates ? 16 : 16);
+                        ProcessElementMesh(points, elementColor, element.Id, allVertices, allIndices, elementColors, options, extrusionDepth);
+                    }
+                    else
+                    {
+                        _logger.LogInformation($"SKIPPING element {element.Id} with color {elementColor} - filtered out by smart filtering");
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -142,6 +149,51 @@ public class MeshGeneratorService : IMeshGeneratorService
         _logger.LogInformation($"Generated mesh: {meshData.Vertices.Count} vertices, {meshData.Indices.Count / 3} triangles");
 
         return meshData;
+    }
+
+    private void ProcessElementMesh(List<Vector2> points, string color, string elementId, List<Vector3> allVertices, List<int> allIndices, List<string> elementColors, ConversionOptions options, float extrusionDepth)
+    {
+        if (points.Count < 3)
+        {
+            _logger.LogWarning($"Element {elementId} has insufficient points ({points.Count}), skipping");
+            return;
+        }
+
+        _logger.LogDebug($"Processing mesh for {elementId} with {points.Count} points, color: {color}");
+
+        // Apply global scaling and invert Y-coordinates to fix orientation
+        var globalScaleFactor = 1.5f;
+        for (int i = 0; i < points.Count; i++)
+        {
+            points[i] = new Vector2(points[i].X * globalScaleFactor, -points[i].Y * globalScaleFactor);
+        }
+
+        // Triangulate the 2D points
+        var triangles = TriangulatePolygon(points);
+        if (triangles.Count == 0)
+        {
+            _logger.LogWarning($"Element {elementId} triangulation failed, skipping");
+            return;
+        }
+
+        // Extrude the 2D triangles to 3D
+        var (vertices, indices) = ExtrudeShape(points, extrusionDepth);
+
+        // Add to mesh data with color information
+        var startVertexIndex = allVertices.Count;
+        var offsetIndices = indices.Select(i => i + startVertexIndex).ToList();
+
+        allVertices.AddRange(vertices);
+        allIndices.AddRange(offsetIndices);
+
+        // Store color information for this element
+        var triangleCount = indices.Count / 3;
+        for (int i = 0; i < triangleCount; i++)
+        {
+            elementColors.Add(color);
+        }
+
+        _logger.LogInformation($"Added {triangleCount} triangles for {elementId} with color {color}");
     }
 
     public List<int> TriangulatePolygon(List<Vector2> points)
@@ -352,38 +404,91 @@ public class MeshGeneratorService : IMeshGeneratorService
         return alpha >= 0 && beta >= 0 && gamma >= 0;
     }
 
-    private string GetElementColor(SvgElement element)
+    private string GetElementColor(SvgElement element, string? glassColor = null, string? frameColor = null, bool useStroke = false)
     {
-        // Determine color based on element type and attributes
-        if (!string.IsNullOrEmpty(element.Fill) && element.Fill != "none" && element.Fill != "transparent")
+        // Determine color based on whether we want stroke or fill
+        if (useStroke)
         {
-            // Handle gradient URLs
-            if (element.Fill.StartsWith("url(#"))
+            // Return stroke color
+            if (!string.IsNullOrEmpty(element.Stroke) && element.Stroke != "none" && element.Stroke != "transparent")
             {
-                return element.Fill; // Return the gradient URL as-is for now
+                // Handle gradient URLs - convert to solid color
+                if (element.Stroke.StartsWith("url(#"))
+                {
+                    // For now, return a default color for gradients
+                    // TODO: Parse gradient and use the dominant color
+                    return "#000000"; // Default to black for stroke gradients
+                }
+                return NormalizeColor(element.Stroke);
             }
-            return NormalizeColor(element.Fill);
+        }
+        else
+        {
+            // Return fill color
+            if (!string.IsNullOrEmpty(element.Fill) && element.Fill != "none" && element.Fill != "transparent")
+            {
+                // Handle gradient URLs - convert to solid color
+                if (element.Fill.StartsWith("url(#"))
+                {
+                    // For now, return a default color for gradients
+                    // TODO: Parse gradient and use the dominant color
+                    return "#00BFFF"; // Default to cyan for gradients
+                }
+                return NormalizeColor(element.Fill);
+            }
         }
         
-        if (!string.IsNullOrEmpty(element.Stroke) && element.Stroke != "none" && element.Stroke != "transparent")
+        // Use provided colors or default colors based on element type and context
+        if (element is SvgText)
+            return "#000000"; // Black for text
+        if (element is SvgLine)
+            return "#FF0000"; // Red for dimension lines
+        if (element is SvgPolygon)
         {
-            // Handle gradient URLs
-            if (element.Stroke.StartsWith("url(#"))
+            // For white polygons, use frame color (they're likely profile elements)
+            if (element.Fill == "#FFFFFF" || element.Fill == "white" || element.Fill == "#FFF")
             {
-                return element.Stroke; // Return the gradient URL as-is for now
+                return frameColor ?? "#65000B"; // Use provided frame color for white profiles
             }
-            return NormalizeColor(element.Stroke);
+            return frameColor ?? "#65000B"; // Use provided frame color or default
+        }
+        if (element is SvgRectangle)
+        {
+            // For white rectangles, use frame color (they're likely profile elements)
+            if (element.Fill == "#FFFFFF" || element.Fill == "white" || element.Fill == "#FFF")
+            {
+                return frameColor ?? "#65000B"; // Use provided frame color for white profiles
+            }
+            // For other rectangles, use glass color
+            return glassColor ?? "#00BFFF";
         }
         
-        // Default colors based on element type and context
-        return element switch
+        return "default";
+    }
+
+    private bool ShouldSkipElement(SvgElement element, string elementColor, string? glassColor = null, string? frameColor = null)
+    {
+        // Skip elements with no valid geometry
+        if (element is SvgText && string.IsNullOrEmpty(element.Id))
         {
-            SvgText => "#000000", // Black for text
-            SvgLine => "#FF0000", // Red for dimension lines
-            SvgPolygon => "#65000B", // Dark red for frame
-            SvgRectangle => "#00BFFF", // Blue for glass
-            _ => "default"
-        };
+            return true; // Skip anonymous text elements that might cause issues
+        }
+
+        // Skip specific colors as requested by user
+        if (elementColor == "#FF0000" || elementColor == "#000000" || elementColor == "#0000FF")
+        {
+            return true; // Skip red, black, and blue meshes
+        }
+
+        // Skip elements with gradient URLs that might cause material issues
+        // NOTE: This is now handled in GetElementColor by converting gradients to solid colors
+        // if (elementColor.Contains("url(#radialGrad"))
+        // {
+        //     return true;
+        // }
+
+        // Allow everything else to generate meshes
+        return false;
     }
     
     private string NormalizeColor(string color)

@@ -20,7 +20,7 @@ public class GlbExporterService : IGlbExporterService
         _logger = logger;
     }
 
-    public Task<byte[]> ExportToGlbAsync(MeshData meshData, string fileName, string? materialColor = null)
+    public Task<byte[]> ExportToGlbAsync(MeshData meshData, string fileName, string? materialColor = null, string? glassColor = null, string? frameColor = null)
     {
         try
         {
@@ -35,7 +35,7 @@ public class GlbExporterService : IGlbExporterService
             var sceneBuilder = new SceneBuilder();
 
             // Create materials for different element types
-            var materials = CreateMaterialLibrary();
+            var materials = CreateMaterialLibrary(glassColor, frameColor);
 
             // Group triangles by color/material
             var colorGroups = GroupTrianglesByColor(meshData);
@@ -182,7 +182,7 @@ public class GlbExporterService : IGlbExporterService
         return material;
     }
 
-    private Dictionary<string, MaterialBuilder> CreateMaterialLibrary()
+    private Dictionary<string, MaterialBuilder> CreateMaterialLibrary(string? glassColor = null, string? frameColor = null)
     {
         var materials = new Dictionary<string, MaterialBuilder>();
         
@@ -203,6 +203,106 @@ public class GlbExporterService : IGlbExporterService
             .WithMetallicRoughnessShader()
             .WithBaseColor(new Vector4(0.0f, 0.75f, 1.0f, 0.3f)) // Properly transparent glass
             .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
+            
+        // Cyan material for glass panes (#0FF) - Clear glass
+        materials["#0FF"] = new MaterialBuilder("CyanGlassMaterial")
+            .WithMetallicRoughnessShader()
+            .WithBaseColor(new Vector4(0.0f, 1.0f, 1.0f, 0.3f)) // Properly transparent cyan glass
+            .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
+            
+        // White material for profile elements (#FFFFFF) - White frame/profile
+        materials["#FFFFFF"] = new MaterialBuilder("WhiteProfileMaterial")
+            .WithMetallicRoughnessShader()
+            .WithBaseColor(new Vector4(1.0f, 1.0f, 1.0f, 1.0f)) // Pure white
+            .WithMetallicRoughness(0.0f, 0.3f); // Matte finish
+            
+        // Add comprehensive materials for all possible colors
+        var commonColors = new Dictionary<string, (float R, float G, float B, float A, float Metallic, float Roughness)>
+        {
+            // Red colors
+            ["#FF0000"] = (1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.8f),
+            ["#F00"] = (1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.8f),
+            ["#DC143C"] = (0.86f, 0.08f, 0.24f, 1.0f, 0.0f, 0.8f),
+            
+            // Black colors
+            ["#000000"] = (0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.9f),
+            ["#000"] = (0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.9f),
+            ["#333333"] = (0.2f, 0.2f, 0.2f, 1.0f, 0.0f, 0.8f),
+            
+            // Blue colors
+            ["#0000FF"] = (0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.7f),
+            ["#00F"] = (0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.7f),
+            ["#4169E1"] = (0.25f, 0.41f, 0.88f, 1.0f, 0.0f, 0.7f),
+            
+            // Green colors
+            ["#00FF00"] = (0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.7f),
+            ["#0F0"] = (0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.7f),
+            ["#32CD32"] = (0.2f, 0.8f, 0.2f, 1.0f, 0.0f, 0.7f),
+            
+            // Yellow colors
+            ["#FFFF00"] = (1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.6f),
+            ["#FF0"] = (1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.6f),
+            ["#FFD700"] = (1.0f, 0.84f, 0.0f, 1.0f, 0.0f, 0.6f),
+            
+            // Magenta colors
+            ["#FF00FF"] = (1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.7f),
+            ["#F0F"] = (1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.7f),
+            
+            // Gray colors
+            ["#808080"] = (0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.8f),
+            ["#C0C0C0"] = (0.75f, 0.75f, 0.75f, 1.0f, 0.0f, 0.7f),
+            ["#D3D3D3"] = (0.83f, 0.83f, 0.83f, 1.0f, 0.0f, 0.7f),
+            
+            // Brown colors
+            ["#8B4513"] = (0.55f, 0.27f, 0.07f, 1.0f, 0.0f, 0.8f),
+            ["#A52A2A"] = (0.65f, 0.16f, 0.16f, 1.0f, 0.0f, 0.8f),
+            
+            // Orange colors
+            ["#FFA500"] = (1.0f, 0.65f, 0.0f, 1.0f, 0.0f, 0.7f),
+            ["#FF8C00"] = (1.0f, 0.55f, 0.0f, 1.0f, 0.0f, 0.7f),
+            
+            // Purple colors
+            ["#800080"] = (0.5f, 0.0f, 0.5f, 1.0f, 0.0f, 0.8f),
+            ["#4B0082"] = (0.29f, 0.0f, 0.51f, 1.0f, 0.0f, 0.8f),
+            
+            // Pink colors
+            ["#FFC0CB"] = (1.0f, 0.75f, 0.8f, 1.0f, 0.0f, 0.6f),
+            ["#FF69B4"] = (1.0f, 0.41f, 0.71f, 1.0f, 0.0f, 0.7f),
+            
+            // Default material for any unrecognized colors
+            ["default"] = (0.8f, 0.8f, 0.8f, 1.0f, 0.0f, 0.5f)
+        };
+        
+        // Create materials for all common colors
+        foreach (var color in commonColors)
+        {
+            if (!materials.ContainsKey(color.Key))
+            {
+                materials[color.Key] = new MaterialBuilder($"Material_{color.Key}")
+                    .WithMetallicRoughnessShader()
+                    .WithBaseColor(new Vector4(color.Value.R, color.Value.G, color.Value.B, color.Value.A))
+                    .WithMetallicRoughness(color.Value.Metallic, color.Value.Roughness);
+            }
+        }
+        
+        // Add user-provided colors if specified
+        if (!string.IsNullOrEmpty(glassColor) && !materials.ContainsKey(glassColor))
+        {
+            var glassRgb = HexToRgb(glassColor);
+            materials[glassColor] = new MaterialBuilder($"CustomGlassMaterial_{glassColor}")
+                .WithMetallicRoughnessShader()
+                .WithBaseColor(new Vector4(glassRgb.R, glassRgb.G, glassRgb.B, 0.3f)) // Transparent glass
+                .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
+        }
+        
+        if (!string.IsNullOrEmpty(frameColor) && !materials.ContainsKey(frameColor))
+        {
+            var frameRgb = HexToRgb(frameColor);
+            materials[frameColor] = new MaterialBuilder($"CustomFrameMaterial_{frameColor}")
+                .WithMetallicRoughnessShader()
+                .WithBaseColor(new Vector4(frameRgb.R, frameRgb.G, frameRgb.B, 1.0f)) // Opaque frame
+                .WithMetallicRoughness(0.1f, 0.6f); // Slightly metallic, medium roughness
+        }
             
         materials["#4CC9F0"] = new MaterialBuilder("LightBlueGlassMaterial")
             .WithMetallicRoughnessShader()
@@ -252,6 +352,30 @@ public class GlbExporterService : IGlbExporterService
             .WithEmissive(new Vector3(0.2f, 0.4f, 0.6f), 0.15f); // Subtle powder blue emission for gradient effect
             
         return materials;
+    }
+    
+    private (float R, float G, float B) HexToRgb(string hexColor)
+    {
+        if (string.IsNullOrEmpty(hexColor) || !hexColor.StartsWith("#"))
+            return (1.0f, 1.0f, 1.0f); // Default to white
+        
+        try
+        {
+            var hex = hexColor.Substring(1); // Remove #
+            if (hex.Length == 6)
+            {
+                var r = Convert.ToInt32(hex.Substring(0, 2), 16) / 255.0f;
+                var g = Convert.ToInt32(hex.Substring(2, 2), 16) / 255.0f;
+                var b = Convert.ToInt32(hex.Substring(4, 2), 16) / 255.0f;
+                return (r, g, b);
+            }
+        }
+        catch
+        {
+            // If parsing fails, return white
+        }
+        
+        return (1.0f, 1.0f, 1.0f); // Default to white
     }
     
     private MaterialBuilder GetMaterialForColor(string? color, Dictionary<string, MaterialBuilder> materials)

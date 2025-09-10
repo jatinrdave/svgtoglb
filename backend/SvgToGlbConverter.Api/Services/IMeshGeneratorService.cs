@@ -14,8 +14,10 @@ public interface IMeshGeneratorService
     /// <param name="elements">List of SVG elements</param>
     /// <param name="extrusionDepth">Depth of extrusion</param>
     /// <param name="options">Conversion options</param>
+    /// <param name="glassColor">Glass color override</param>
+    /// <param name="frameColor">Frame color override</param>
     /// <returns>Generated mesh data</returns>
-    Task<MeshData> GenerateMeshAsync(List<SvgElement> elements, float extrusionDepth, ConversionOptions options);
+    Task<MeshData> GenerateMeshAsync(List<SvgElement> elements, float extrusionDepth, ConversionOptions options, string? glassColor = null, string? frameColor = null);
 
     /// <summary>
     /// Triangulate 2D polygon using Delaunay triangulation

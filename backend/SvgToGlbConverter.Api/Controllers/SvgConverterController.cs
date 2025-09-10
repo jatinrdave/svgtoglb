@@ -45,7 +45,9 @@ public class SvgConverterController : ControllerBase
         [FromForm] float extrusionDepth = 1.0f,
         [FromForm] int curveResolution = 10,
         [FromForm] string? materialColor = null,
-        [FromForm] float scale = 1.0f)
+        [FromForm] float scale = 1.0f,
+        [FromForm] string? glassColor = null,
+        [FromForm] string? frameColor = null)
     {
         var stopwatch = Stopwatch.StartNew();
 
@@ -104,7 +106,7 @@ public class SvgConverterController : ControllerBase
             };
 
             // Generate 3D mesh
-            var meshData = await _meshGenerator.GenerateMeshAsync(elements, extrusionDepth, options);
+            var meshData = await _meshGenerator.GenerateMeshAsync(elements, extrusionDepth, options, glassColor, frameColor);
 
             // Apply scale if specified
             if (scale != 1.0f)
@@ -114,7 +116,7 @@ public class SvgConverterController : ControllerBase
 
             // Export to GLB
             var fileName = Path.GetFileNameWithoutExtension(file.FileName) + ".glb";
-            var glbData = await _glbExporter.ExportToGlbAsync(meshData, fileName, materialColor);
+            var glbData = await _glbExporter.ExportToGlbAsync(meshData, fileName, materialColor, glassColor, frameColor);
 
             stopwatch.Stop();
 
@@ -215,7 +217,7 @@ public class SvgConverterController : ControllerBase
             };
 
             // Generate 3D mesh
-            var meshData = await _meshGenerator.GenerateMeshAsync(elements, request.ExtrusionDepth, options);
+            var meshData = await _meshGenerator.GenerateMeshAsync(elements, request.ExtrusionDepth, options, request.GlassColor, request.FrameColor);
 
             // Apply scale if specified
             if (request.Scale != 1.0f)
@@ -224,7 +226,7 @@ public class SvgConverterController : ControllerBase
             }
 
             // Export to GLB
-            var glbData = await _glbExporter.ExportToGlbAsync(meshData, request.FileName, request.MaterialColor);
+            var glbData = await _glbExporter.ExportToGlbAsync(meshData, request.FileName, request.MaterialColor, request.GlassColor, request.FrameColor);
 
             stopwatch.Stop();
 

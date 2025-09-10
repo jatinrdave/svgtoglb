@@ -6,6 +6,7 @@ export interface ConversionResponse {
   fileSize: number;
   stats: ConversionStats;
   processingTimeMs: number;
+  svgPreviewUrl?: string;
 }
 
 export interface ConversionStats {

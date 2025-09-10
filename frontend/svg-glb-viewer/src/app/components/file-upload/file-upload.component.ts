@@ -37,12 +37,21 @@ export class FileUploadComponent {
   selectedFile: File | null = null;
   isDragOver = false;
   isUploading = false;
+  
+  // SVG Preview
+  svgPreviewUrl: string | null = null;
+  svgContent: string = '';
+  isPreviewExpanded = false;
 
   // Conversion options
   extrusionDepth = 1.0;
   curveResolution = 10;
   materialColor = '#808080';
   scale = 1.0;
+  
+  // Color selection
+  glassColor = '#00BFFF';  // Light blue for glass
+  frameColor = '#65000B';  // Dark red/brown for frames
   showAdvancedOptions = false;
 
   // Progress tracking
@@ -109,6 +118,9 @@ export class FileUploadComponent {
     this.selectedFile = file;
     this.showInfo(`Selected file: ${file.name} (${this.formatFileSize(file.size)})`);
 
+    // Create SVG preview
+    await this.createSvgPreview(file);
+
     // Analyze file automatically
     this.analyzeFile();
   }
@@ -143,14 +155,21 @@ export class FileUploadComponent {
       extrusionDepth: this.extrusionDepth,
       curveResolution: this.curveResolution,
       materialColor: this.materialColor,
-      scale: this.scale
+      scale: this.scale,
+      glassColor: this.glassColor,
+      frameColor: this.frameColor
     };
 
     this.svgConverter.convertSvgToGlb(this.selectedFile, options).subscribe({
       next: (response) => {
         this.isUploading = false;
         if (response.success) {
-          this.fileConverted.emit(response);
+          // Add SVG preview URL to the response
+          const responseWithPreview = {
+            ...response,
+            svgPreviewUrl: this.svgPreviewUrl || undefined
+          };
+          this.fileConverted.emit(responseWithPreview);
           this.showSuccess(`Conversion completed! Generated ${this.formatFileSize(response.fileSize)} GLB file`);
         } else {
           this.showError(response.errorMessage || 'Conversion failed');
@@ -175,18 +194,6 @@ export class FileUploadComponent {
     }
   }
 
-  removeFile(): void {
-    this.selectedFile = null;
-    this.fileAnalysis = null;
-    this.showAnalysis = false;
-    this.svgConverter.resetProgress();
-
-    // Clear file input
-    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-    if (fileInput) {
-      fileInput.value = '';
-    }
-  }
 
   toggleAdvancedOptions(): void {
     this.showAdvancedOptions = !this.showAdvancedOptions;
@@ -221,5 +228,56 @@ export class FileUploadComponent {
       duration: 3000,
       panelClass: ['info-snackbar']
     });
+  }
+
+  // SVG Preview Methods
+  private async createSvgPreview(file: File): Promise<void> {
+    try {
+      const text = await file.text();
+      this.svgContent = text;
+      
+      // Create object URL for preview
+      if (this.svgPreviewUrl) {
+        URL.revokeObjectURL(this.svgPreviewUrl);
+      }
+      this.svgPreviewUrl = URL.createObjectURL(file);
+    } catch (error) {
+      console.error('Error creating SVG preview:', error);
+      this.showError('Failed to create SVG preview');
+    }
+  }
+
+  togglePreviewSize(): void {
+    this.isPreviewExpanded = !this.isPreviewExpanded;
+  }
+
+  downloadSvgPreview(): void {
+    if (!this.selectedFile) return;
+    
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(this.selectedFile);
+    link.download = this.selectedFile.name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  removeFile(): void {
+    if (this.svgPreviewUrl) {
+      URL.revokeObjectURL(this.svgPreviewUrl);
+      this.svgPreviewUrl = null;
+    }
+    this.svgContent = '';
+    this.selectedFile = null;
+    this.fileAnalysis = null;
+    this.showAnalysis = false;
+    this.isPreviewExpanded = false;
+    this.svgConverter.resetProgress();
+
+    // Clear file input
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    if (fileInput) {
+      fileInput.value = '';
+    }
   }
 }

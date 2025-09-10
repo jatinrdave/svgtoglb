@@ -11,6 +11,8 @@ public abstract class SvgElement
     public string Fill { get; set; } = "black";
     public string Stroke { get; set; } = "none";
     public float StrokeWidth { get; set; } = 1.0f;
+    public float FillOpacity { get; set; } = 1.0f;
+    public float StrokeOpacity { get; set; } = 1.0f;
     public Matrix3x2 Transform { get; set; } = Matrix3x2.Identity;
 
     /// <summary>
@@ -19,6 +21,18 @@ public abstract class SvgElement
     /// <param name="resolution">Number of points per unit for curves</param>
     /// <returns>List of 2D points representing the shape</returns>
     public abstract List<Vector2> ToPoints(int resolution = 10);
+    
+    /// <summary>
+    /// Convert this SVG element to 2D points for stroke/outline triangulation
+    /// </summary>
+    /// <param name="resolution">Number of points per unit for curves</param>
+    /// <returns>List of 2D points representing the stroke outline</returns>
+    public virtual List<Vector2> ToStrokePoints(int resolution = 10)
+    {
+        // Default implementation: return the same points as ToPoints
+        // Subclasses can override to provide stroke-specific geometry
+        return ToPoints(resolution);
+    }
 }
 
 /// <summary>

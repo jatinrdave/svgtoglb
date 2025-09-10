@@ -44,9 +44,21 @@ public class SvgParserService : ISvgParserService
             var coordinateTransform = Matrix3x2.Identity;
             if (dimensions.HasViewBox)
             {
+                // For percentage dimensions, use viewBox dimensions directly
+                var effectiveWidth = dimensions.Width;
+                var effectiveHeight = dimensions.Height;
+                
+                // If width/height are percentages or very small values, use viewBox dimensions
+                if (effectiveWidth < 10 || effectiveHeight < 10)
+                {
+                    effectiveWidth = dimensions.ViewBoxWidth;
+                    effectiveHeight = dimensions.ViewBoxHeight;
+                    _logger.LogDebug($"Using viewBox dimensions for effective size: {effectiveWidth}x{effectiveHeight}");
+                }
+                
                 // Apply viewBox transformation to normalize coordinates
-                var scaleX = dimensions.Width / dimensions.ViewBoxWidth;
-                var scaleY = dimensions.Height / dimensions.ViewBoxHeight;
+                var scaleX = effectiveWidth / dimensions.ViewBoxWidth;
+                var scaleY = effectiveHeight / dimensions.ViewBoxHeight;
                 var translateX = -dimensions.ViewBoxX * scaleX;
                 var translateY = -dimensions.ViewBoxY * scaleY;
                 
@@ -272,21 +284,29 @@ public class SvgParserService : ISvgParserService
             // Apply transform to position
             var position = Vector2.Transform(new Vector2(x, y), transform);
             
-            _logger.LogDebug($"Rectangle: ({x},{y}) -> ({position.X},{position.Y}), size: {width}x{height}, transform: {transform}");
+            // Apply transform to dimensions (extract scale factors from transform matrix)
+            var scaleX = Math.Sqrt(transform.M11 * transform.M11 + transform.M21 * transform.M21);
+            var scaleY = Math.Sqrt(transform.M12 * transform.M12 + transform.M22 * transform.M22);
+            var transformedWidth = width * (float)scaleX;
+            var transformedHeight = height * (float)scaleY;
+            
+            _logger.LogDebug($"Rectangle: ({x},{y}) -> ({position.X},{position.Y}), size: {width}x{height} -> {transformedWidth}x{transformedHeight}, transform: {transform}");
 
             return new SvgRectangle
             {
                 Id = GetStringAttribute(element, "id", ""),
                 X = position.X,
                 Y = position.Y,
-                Width = width,
-                Height = height,
-                Rx = rx,
-                Ry = ry,
+                Width = transformedWidth,
+                Height = transformedHeight,
+                Rx = rx * (float)scaleX,
+                Ry = ry * (float)scaleY,
                 Fill = GetStringAttribute(element, "fill", "black"),
                 Stroke = GetStringAttribute(element, "stroke", "none"),
                 StrokeWidth = GetFloatAttribute(element, "stroke-width", 1.0f),
-                Transform = Matrix3x2.Identity // Position already transformed
+                FillOpacity = GetFloatAttribute(element, "fill-opacity", 1.0f),
+                StrokeOpacity = GetFloatAttribute(element, "stroke-opacity", 1.0f),
+                Transform = Matrix3x2.Identity // Position and dimensions already transformed
             };
         }
         catch (Exception ex)
@@ -315,6 +335,8 @@ public class SvgParserService : ISvgParserService
                 Fill = GetStringAttribute(element, "fill", "black"),
                 Stroke = GetStringAttribute(element, "stroke", "none"),
                 StrokeWidth = GetFloatAttribute(element, "stroke-width", 1.0f),
+                FillOpacity = GetFloatAttribute(element, "fill-opacity", 1.0f),
+                StrokeOpacity = GetFloatAttribute(element, "stroke-opacity", 1.0f),
                 Transform = transform
             };
         }
@@ -346,6 +368,8 @@ public class SvgParserService : ISvgParserService
                 Fill = GetStringAttribute(element, "fill", "black"),
                 Stroke = GetStringAttribute(element, "stroke", "none"),
                 StrokeWidth = GetFloatAttribute(element, "stroke-width", 1.0f),
+                FillOpacity = GetFloatAttribute(element, "fill-opacity", 1.0f),
+                StrokeOpacity = GetFloatAttribute(element, "stroke-opacity", 1.0f),
                 Transform = transform
             };
         }
@@ -370,6 +394,8 @@ public class SvgParserService : ISvgParserService
                 Fill = GetStringAttribute(element, "fill", "black"),
                 Stroke = GetStringAttribute(element, "stroke", "none"),
                 StrokeWidth = GetFloatAttribute(element, "stroke-width", 1.0f),
+                FillOpacity = GetFloatAttribute(element, "fill-opacity", 1.0f),
+                StrokeOpacity = GetFloatAttribute(element, "stroke-opacity", 1.0f),
                 Transform = transform
             };
         }
@@ -533,6 +559,8 @@ public class SvgParserService : ISvgParserService
                 Fill = GetStringAttribute(element, "fill", "none"),
                 Stroke = GetStringAttribute(element, "stroke", "black"),
                 StrokeWidth = GetFloatAttribute(element, "stroke-width", 1.0f),
+                FillOpacity = GetFloatAttribute(element, "fill-opacity", 1.0f),
+                StrokeOpacity = GetFloatAttribute(element, "stroke-opacity", 1.0f),
                 Transform = Matrix3x2.Identity // Points already transformed
             };
         }
@@ -565,6 +593,8 @@ public class SvgParserService : ISvgParserService
                 Fill = GetStringAttribute(element, "fill", "black"),
                 Stroke = GetStringAttribute(element, "stroke", "none"),
                 StrokeWidth = GetFloatAttribute(element, "stroke-width", 1.0f),
+                FillOpacity = GetFloatAttribute(element, "fill-opacity", 1.0f),
+                StrokeOpacity = GetFloatAttribute(element, "stroke-opacity", 1.0f),
                 Transform = Matrix3x2.Identity // Points already transformed
             };
         }
@@ -615,6 +645,8 @@ public class SvgParserService : ISvgParserService
                 Fill = GetStringAttribute(element, "fill", "black"),
                 Stroke = GetStringAttribute(element, "stroke", "none"),
                 StrokeWidth = GetFloatAttribute(element, "stroke-width", 1.0f),
+                FillOpacity = GetFloatAttribute(element, "fill-opacity", 1.0f),
+                StrokeOpacity = GetFloatAttribute(element, "stroke-opacity", 1.0f),
                 Transform = transform,
                 Points = ParsePointsData(pointsAttr)
             };

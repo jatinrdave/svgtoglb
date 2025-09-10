@@ -46,6 +46,14 @@ export class SvgConverterService {
       formData.append('scale', options.scale.toString());
     }
 
+    if (options.glassColor) {
+      formData.append('glassColor', options.glassColor);
+    }
+
+    if (options.frameColor) {
+      formData.append('frameColor', options.frameColor);
+    }
+
     this.updateProgress(25, 'Uploading file...');
 
     return new Observable<ConversionResponse>(observer => {
@@ -225,4 +233,6 @@ export interface ConversionOptions {
   curveResolution?: number;
   materialColor?: string;
   scale?: number;
+  glassColor?: string;
+  frameColor?: string;
 }
