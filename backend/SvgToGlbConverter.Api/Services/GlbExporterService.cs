@@ -20,7 +20,7 @@ public class GlbExporterService : IGlbExporterService
         _logger = logger;
     }
 
-    public Task<byte[]> ExportToGlbAsync(MeshData meshData, string fileName, string? materialColor = null, string? glassColor = null, string? frameColor = null)
+    public Task<byte[]> ExportToGlbAsync(MeshData meshData, string fileName, string? materialColor = null)
     {
         try
         {
@@ -35,21 +35,21 @@ public class GlbExporterService : IGlbExporterService
             var sceneBuilder = new SceneBuilder();
 
             // Create materials for different element types
-            var materials = CreateMaterialLibrary(glassColor, frameColor);
+            var materials = CreateMaterialLibrary();
 
-            // Group triangles by color/material
-            var colorGroups = GroupTrianglesByColor(meshData);
-            _logger.LogInformation($"Color grouping result: {colorGroups.Count} groups");
+            // Create individual meshes for each SVG element instead of grouping by color
+            var elementMeshes = CreateIndividualElementMeshes(meshData);
+            _logger.LogInformation($"Individual element meshes result: {elementMeshes.Count} meshes");
             
-            // Create separate meshes for each color group
-            foreach (var colorGroup in colorGroups)
+            // Create separate meshes for each element
+            foreach (var elementMesh in elementMeshes)
             {
-                var meshBuilder = new MeshBuilder<VertexPosition, VertexEmpty, VertexEmpty>($"SvgMesh_{colorGroup.Key}");
-                var materialBuilder = GetMaterialForColor(colorGroup.Key, materials);
+                var meshBuilder = new MeshBuilder<VertexPosition, VertexEmpty, VertexEmpty>($"SvgMesh_{elementMesh.Key}");
+                var materialBuilder = GetMaterialForColor(elementMesh.Value.Color, materials);
                 var primitiveBuilder = meshBuilder.UsePrimitive(materialBuilder);
 
-                // Add triangles for this color group
-                foreach (var triangle in colorGroup.Value)
+                // Add triangles for this element
+                foreach (var triangle in elementMesh.Value.Triangles)
                 {
                     var idx1 = meshData.Indices[triangle * 3];
                     var idx2 = meshData.Indices[triangle * 3 + 1];
@@ -74,7 +74,7 @@ public class GlbExporterService : IGlbExporterService
             // Export to GLB
             var glbData = model.WriteGLB().ToArray();
             
-            _logger.LogInformation($"GLB export: {colorGroups.Count} color groups, {glbData.Length} bytes");
+            _logger.LogInformation($"GLB export: {elementMeshes.Count} individual element meshes, {glbData.Length} bytes");
 
             _logger.LogInformation($"Successfully exported GLB file: {glbData.Length} bytes");
 
@@ -182,7 +182,7 @@ public class GlbExporterService : IGlbExporterService
         return material;
     }
 
-    private Dictionary<string, MaterialBuilder> CreateMaterialLibrary(string? glassColor = null, string? frameColor = null)
+    private Dictionary<string, MaterialBuilder> CreateMaterialLibrary()
     {
         var materials = new Dictionary<string, MaterialBuilder>();
         
@@ -198,16 +198,22 @@ public class GlbExporterService : IGlbExporterService
             .WithBaseColor(new Vector4(0.396f, 0.0f, 0.043f, 1.0f)) // Precise RGB for #65000B
             .WithMetallicRoughness(0.1f, 0.6f); // Slightly metallic, medium roughness
             
-        // Blue material for glass panes (#00BFFF) - Clear glass
+        // Blue material for glass panes (#00BFFF) - Transparent glass
         materials["#00BFFF"] = new MaterialBuilder("BlueGlassMaterial")
             .WithMetallicRoughnessShader()
-            .WithBaseColor(new Vector4(0.0f, 0.75f, 1.0f, 0.3f)) // Properly transparent glass
+            .WithBaseColor(new Vector4(0.0f, 0.75f, 1.0f, 0.3f)) // Transparent glass
             .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
             
-        // Cyan material for glass panes (#0FF) - Clear glass
+        // Cyan material for glass panes (#0FF) - Transparent glass
         materials["#0FF"] = new MaterialBuilder("CyanGlassMaterial")
             .WithMetallicRoughnessShader()
-            .WithBaseColor(new Vector4(0.0f, 1.0f, 1.0f, 0.3f)) // Properly transparent cyan glass
+            .WithBaseColor(new Vector4(0.0f, 1.0f, 1.0f, 0.3f)) // Transparent glass
+            .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
+            
+        // Light blue material for glass panes (#4CC9F0) - Transparent glass
+        materials["#4CC9F0"] = new MaterialBuilder("LightBlueGlassMaterial")
+            .WithMetallicRoughnessShader()
+            .WithBaseColor(new Vector4(0.3f, 0.79f, 0.94f, 0.3f)) // Transparent glass
             .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
             
         // White material for profile elements (#FFFFFF) - White frame/profile
@@ -269,6 +275,10 @@ public class GlbExporterService : IGlbExporterService
             ["#FFC0CB"] = (1.0f, 0.75f, 0.8f, 1.0f, 0.0f, 0.6f),
             ["#FF69B4"] = (1.0f, 0.41f, 0.71f, 1.0f, 0.0f, 0.7f),
             
+            // Window-specific colors
+            ["#00aaff"] = (0.0f, 0.67f, 1.0f, 1.0f, 0.0f, 0.7f), // Light blue frame color
+            ["#65000B"] = (0.39f, 0.0f, 0.04f, 1.0f, 0.0f, 0.8f), // Dark red frame color
+            
             // Default material for any unrecognized colors
             ["default"] = (0.8f, 0.8f, 0.8f, 1.0f, 0.0f, 0.5f)
         };
@@ -285,28 +295,18 @@ public class GlbExporterService : IGlbExporterService
             }
         }
         
-        // Add user-provided colors if specified
-        if (!string.IsNullOrEmpty(glassColor) && !materials.ContainsKey(glassColor))
-        {
-            var glassRgb = HexToRgb(glassColor);
-            materials[glassColor] = new MaterialBuilder($"CustomGlassMaterial_{glassColor}")
-                .WithMetallicRoughnessShader()
-                .WithBaseColor(new Vector4(glassRgb.R, glassRgb.G, glassRgb.B, 0.3f)) // Transparent glass
-                .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
-        }
-        
-        if (!string.IsNullOrEmpty(frameColor) && !materials.ContainsKey(frameColor))
-        {
-            var frameRgb = HexToRgb(frameColor);
-            materials[frameColor] = new MaterialBuilder($"CustomFrameMaterial_{frameColor}")
-                .WithMetallicRoughnessShader()
-                .WithBaseColor(new Vector4(frameRgb.R, frameRgb.G, frameRgb.B, 1.0f)) // Opaque frame
-                .WithMetallicRoughness(0.1f, 0.6f); // Slightly metallic, medium roughness
-        }
+        // Colors are now extracted from SVG analysis automatically
             
+        // Glass materials - transparent for fill-opacity="0" elements
         materials["#4CC9F0"] = new MaterialBuilder("LightBlueGlassMaterial")
             .WithMetallicRoughnessShader()
-            .WithBaseColor(new Vector4(0.3f, 0.8f, 0.9f, 0.3f)) // Properly transparent glass
+            .WithBaseColor(new Vector4(0.3f, 0.8f, 0.9f, 0.3f)) // Semi-transparent glass
+            .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
+            
+        // Transparent blue glass for fill-opacity="0" elements
+        materials["#00BFFF"] = new MaterialBuilder("TransparentBlueGlassMaterial")
+            .WithMetallicRoughnessShader()
+            .WithBaseColor(new Vector4(0.0f, 0.75f, 1.0f, 0.2f)) // Very transparent blue glass
             .WithMetallicRoughness(0.0f, 0.0f); // Perfectly smooth for glass
             
         // Black material for text and borders (#000) - Matte ink/paint
@@ -399,6 +399,73 @@ public class GlbExporterService : IGlbExporterService
         return materials["default"];
     }
     
+    /// <summary>
+    /// Creates individual meshes for each SVG element instead of grouping by color
+    /// This ensures each polygon gets its own mesh for proper geometry detail
+    /// </summary>
+    private Dictionary<string, ElementMeshData> CreateIndividualElementMeshes(MeshData meshData)
+    {
+        var elementMeshes = new Dictionary<string, ElementMeshData>();
+        
+        // Check if we have element ID information
+        _logger.LogInformation($"Element ID tracking: ElementIds count = {meshData.ElementIds?.Count ?? 0}, ElementColors count = {meshData.ElementColors?.Count ?? 0}");
+        
+        if (meshData.ElementIds == null || meshData.ElementIds.Count == 0)
+        {
+            _logger.LogWarning("No element ID information available, using color grouping");
+            // Fallback to color grouping
+            return GroupTrianglesByColor(meshData).ToDictionary(
+                kvp => kvp.Key,
+                kvp => new ElementMeshData { Color = kvp.Key, Triangles = kvp.Value }
+            );
+        }
+        
+        // Group triangles by element ID to create individual meshes
+        var elementGroups = new Dictionary<string, List<int>>();
+        
+        for (int i = 0; i < meshData.ElementIds.Count; i++)
+        {
+            var elementId = meshData.ElementIds[i];
+            var color = i < meshData.ElementColors.Count ? meshData.ElementColors[i] : "default";
+            
+            if (!elementGroups.ContainsKey(elementId))
+            {
+                elementGroups[elementId] = new List<int>();
+            }
+            elementGroups[elementId].Add(i);
+        }
+        
+        // Create individual meshes for each element
+        foreach (var group in elementGroups)
+        {
+            var elementId = group.Key;
+            var triangles = group.Value;
+            var color = triangles.Count > 0 && triangles[0] < meshData.ElementColors.Count 
+                ? meshData.ElementColors[triangles[0]] 
+                : "default";
+            
+            elementMeshes[elementId] = new ElementMeshData
+            {
+                Color = color,
+                Triangles = triangles
+            };
+        }
+        
+        _logger.LogInformation($"Created {elementMeshes.Count} individual element meshes from {elementGroups.Count} unique elements");
+        _logger.LogInformation($"Unique element IDs: {string.Join(", ", elementGroups.Keys)}");
+        
+        return elementMeshes;
+    }
+    
+    /// <summary>
+    /// Data structure for individual element mesh information
+    /// </summary>
+    private class ElementMeshData
+    {
+        public string Color { get; set; } = "";
+        public List<int> Triangles { get; set; } = new List<int>();
+    }
+
     private Dictionary<string, List<int>> GroupTrianglesByColor(MeshData meshData)
     {
         var colorGroups = new Dictionary<string, List<int>>();

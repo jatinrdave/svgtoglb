@@ -15,10 +15,8 @@ public interface IGlbExporterService
     /// <param name="meshData">3D mesh data</param>
     /// <param name="fileName">Output file name</param>
     /// <param name="materialColor">Optional material color</param>
-    /// <param name="glassColor">Glass color override</param>
-    /// <param name="frameColor">Frame color override</param>
     /// <returns>GLB file as byte array</returns>
-    Task<byte[]> ExportToGlbAsync(MeshData meshData, string fileName, string? materialColor = null, string? glassColor = null, string? frameColor = null);
+    Task<byte[]> ExportToGlbAsync(MeshData meshData, string fileName, string? materialColor = null);
 
     /// <summary>
     /// Create basic material for the mesh

@@ -591,7 +591,7 @@ public class SvgParserService : ISvgParserService
             
             _logger.LogDebug($"Polygon: {points.Count} points, transform: {transform}");
 
-            return new SvgPolygon
+            var polygon = new SvgPolygon
             {
                 Id = GetStringAttribute(element, "id", ""),
                 Points = transformedPoints,
@@ -602,6 +602,14 @@ public class SvgParserService : ISvgParserService
                 StrokeOpacity = GetFloatAttribute(element, "stroke-opacity", 1.0f),
                 Transform = Matrix3x2.Identity // Points already transformed
             };
+
+            // Populate attributes for WMPC data and other attributes
+            foreach (var attribute in element.Attributes())
+            {
+                polygon.Attributes[attribute.Name.LocalName] = attribute.Value;
+            }
+
+            return polygon;
         }
         catch (Exception ex)
         {

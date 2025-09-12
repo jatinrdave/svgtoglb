@@ -22,6 +22,10 @@
         <mat-icon>account_tree</mat-icon>
         Hierarchy
       </button>
+      <button mat-stroked-button (click)="resetPanelPositions()" class="action-button">
+        <mat-icon>view_quilt</mat-icon>
+        Reset Panels
+      </button>
       <button mat-stroked-button (click)="resetView()" class="action-button">
         <mat-icon>center_focus_strong</mat-icon>
         Reset View
@@ -85,11 +89,17 @@
     </div>
 
     <!-- Hierarchy Panel -->
-    <div class="hierarchy-panel" *ngIf="showHierarchy && hierarchyNodes.length > 0">
-      <div class="hierarchy-header">
+    <div class="hierarchy-panel" 
+         *ngIf="showHierarchy && hierarchyNodes.length > 0"
+         [style.left.px]="hierarchyPanelPosition.x"
+         [style.top.px]="hierarchyPanelPosition.y">
+      <div class="hierarchy-header" 
+           (mousedown)="onHierarchyMouseDown($event)"
+           [style.cursor]="isDragging ? 'grabbing' : 'grab'">
         <div class="header-content">
           <mat-icon class="header-icon">account_tree</mat-icon>
           <h4>Hierarchy</h4>
+          <mat-icon class="drag-icon">drag_indicator</mat-icon>
         </div>
         <button mat-icon-button (click)="toggleHierarchy()" class="close-button">
           <mat-icon>close</mat-icon>
@@ -143,11 +153,17 @@
     </div>
 
     <!-- Mesh Details Panel -->
-    <div class="mesh-details-panel" *ngIf="showMeshDetails && selectedNode">
-      <div class="details-header">
+    <div class="mesh-details-panel" 
+         *ngIf="showMeshDetails && selectedNode"
+         [style.left.px]="meshDetailsPanelPosition.x"
+         [style.top.px]="meshDetailsPanelPosition.y">
+      <div class="details-header" 
+           (mousedown)="onMeshDetailsMouseDown($event)"
+           [style.cursor]="isDragging ? 'grabbing' : 'grab'">
         <div class="header-content">
           <mat-icon class="header-icon">info</mat-icon>
           <h4>Mesh Details</h4>
+          <mat-icon class="drag-icon">drag_indicator</mat-icon>
         </div>
         <button mat-icon-button (click)="closeMeshDetails()" class="close-button">
           <mat-icon>close</mat-icon>

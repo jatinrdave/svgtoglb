@@ -53,6 +53,13 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
   selectedNode: HierarchyNode | null = null;
   showMeshDetails = false;
   
+  // Drag functionality for panels
+  isDragging = false;
+  private dragOffset = { x: 0, y: 0 };
+  private draggingPanel: 'hierarchy' | 'meshDetails' | null = null;
+  hierarchyPanelPosition = { x: window.innerWidth - 370, y: 60 }; // Top-right corner
+  meshDetailsPanelPosition = { x: window.innerWidth - 690, y: 60 }; // Left of hierarchy panel
+  
   // SVG Preview properties
   showSvgPreview = true;
 
@@ -96,6 +103,7 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
 
   ngAfterViewInit(): void {
     this.initThreeJS();
+    this.initializePanelPositions();
     if (this.conversionResponse) {
       // Defer model loading to avoid change detection errors
       setTimeout(() => {
@@ -314,19 +322,17 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
           mesh.castShadow = true;
           mesh.receiveShadow = true;
           
-          // Ensure material is visible
+          // Preserve material properties from GLB file
           if (mesh.material) {
             if (Array.isArray(mesh.material)) {
               mesh.material.forEach((mat: THREE.Material) => {
                 if (mat instanceof THREE.MeshStandardMaterial) {
-                  mat.transparent = false;
-                  mat.opacity = 1.0;
+                  // Only update if material needs it, preserve transparency for glass
                   mat.needsUpdate = true;
                 }
               });
             } else if (mesh.material instanceof THREE.MeshStandardMaterial) {
-              mesh.material.transparent = false;
-              mesh.material.opacity = 1.0;
+              // Only update if material needs it, preserve transparency for glass
               mesh.material.needsUpdate = true;
             }
           }
@@ -603,6 +609,9 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    
+    // Also handle panel positioning on window resize
+    this.onWindowResizeForPanels();
   }
 
   // Control methods
@@ -775,13 +784,11 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
           if (Array.isArray(mesh.material)) {
             mesh.material.forEach(mat => {
               mat.visible = true;
-              mat.transparent = false;
-              mat.opacity = 1.0;
+              // Preserve original transparency settings
             });
           } else {
             mesh.material.visible = true;
-            mesh.material.transparent = false;
-            mesh.material.opacity = 1.0;
+            // Preserve original transparency settings
           }
         }
       }
@@ -1242,5 +1249,107 @@ export class GlbViewerComponent implements OnDestroy, OnChanges {
     const i = Math.floor(Math.log(bytes) / Math.log(k));
 
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  // Initialize panel positions based on screen size
+  private initializePanelPositions(): void {
+    const screenWidth = window.innerWidth;
+    const screenHeight = window.innerHeight;
+    
+    // Hierarchy panel: top-right corner with some margin
+    this.hierarchyPanelPosition = { 
+      x: Math.max(20, screenWidth - 370), 
+      y: 60 
+    };
+    
+    // Mesh Details panel: left of hierarchy panel with gap
+    this.meshDetailsPanelPosition = { 
+      x: Math.max(20, screenWidth - 690), 
+      y: 60 
+    };
+  }
+
+  // Handle window resize to maintain panel positions
+  private onWindowResizeForPanels(): void {
+    const screenWidth = window.innerWidth;
+    
+    // Ensure panels stay within bounds
+    if (this.hierarchyPanelPosition.x > screenWidth - 350) {
+      this.hierarchyPanelPosition.x = Math.max(20, screenWidth - 370);
+    }
+    
+    if (this.meshDetailsPanelPosition.x > screenWidth - 320) {
+      this.meshDetailsPanelPosition.x = Math.max(20, screenWidth - 690);
+    }
+  }
+
+  // Reset panel positions to default locations
+  resetPanelPositions(): void {
+    this.initializePanelPositions();
+  }
+
+  // Drag functionality for panels
+  onHierarchyMouseDown(event: MouseEvent): void {
+    if (event.target && (event.target as HTMLElement).closest('.hierarchy-header')) {
+      this.isDragging = true;
+      this.draggingPanel = 'hierarchy';
+      this.dragOffset.x = event.clientX - this.hierarchyPanelPosition.x;
+      this.dragOffset.y = event.clientY - this.hierarchyPanelPosition.y;
+      
+      // Prevent text selection while dragging
+      event.preventDefault();
+      
+      // Add global event listeners
+      document.addEventListener('mousemove', this.onPanelMouseMove.bind(this));
+      document.addEventListener('mouseup', this.onPanelMouseUp.bind(this));
+    }
+  }
+
+  onMeshDetailsMouseDown(event: MouseEvent): void {
+    if (event.target && (event.target as HTMLElement).closest('.details-header')) {
+      this.isDragging = true;
+      this.draggingPanel = 'meshDetails';
+      this.dragOffset.x = event.clientX - this.meshDetailsPanelPosition.x;
+      this.dragOffset.y = event.clientY - this.meshDetailsPanelPosition.y;
+      
+      // Prevent text selection while dragging
+      event.preventDefault();
+      
+      // Add global event listeners
+      document.addEventListener('mousemove', this.onPanelMouseMove.bind(this));
+      document.addEventListener('mouseup', this.onPanelMouseUp.bind(this));
+    }
+  }
+
+  private onPanelMouseMove(event: MouseEvent): void {
+    if (this.isDragging && this.draggingPanel) {
+      const newX = event.clientX - this.dragOffset.x;
+      const newY = event.clientY - this.dragOffset.y;
+      
+      // Constrain to viewport bounds
+      const panelWidth = this.draggingPanel === 'hierarchy' ? 350 : 320;
+      const maxX = window.innerWidth - panelWidth;
+      const maxY = window.innerHeight - 100; // Minimum space from bottom
+      
+      // Update the appropriate panel position
+      if (this.draggingPanel === 'hierarchy') {
+        this.hierarchyPanelPosition.x = Math.max(0, Math.min(newX, maxX));
+        this.hierarchyPanelPosition.y = Math.max(0, Math.min(newY, maxY));
+      } else if (this.draggingPanel === 'meshDetails') {
+        this.meshDetailsPanelPosition.x = Math.max(0, Math.min(newX, maxX));
+        this.meshDetailsPanelPosition.y = Math.max(0, Math.min(newY, maxY));
+      }
+    }
+  }
+
+  private onPanelMouseUp(event: MouseEvent): void {
+    if (this.isDragging) {
+      this.isDragging = false;
+      this.draggingPanel = null;
+      
+      // Remove global event listeners
+      document.removeEventListener('mousemove', this.onPanelMouseMove.bind(this));
+      document.removeEventListener('mouseup', this.onPanelMouseUp.bind(this));
+    }
   }
 }

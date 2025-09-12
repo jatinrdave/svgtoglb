@@ -1,33 +1,26 @@
-# Test SVG conversion API
-$uri = "http://localhost:6600/api/svgconverter/analyze"
-$filePath = "complex-test.svg"
+Write-Host "Testing API with simple request..." -ForegroundColor Green
 
-# Read file content
-$fileBytes = [System.IO.File]::ReadAllBytes($filePath)
-$fileContent = [System.IO.File]::ReadAllText($filePath)
+$svgContent = @"
+<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">
+  <rect x="10" y="10" width="80" height="80" fill="red"/>
+</svg>
+"@
 
-# Create multipart form data
-$boundary = [System.Guid]::NewGuid().ToString()
-$LF = "`r`n"
+$requestBody = @{
+    svgContent = $svgContent
+    extrusionDepth = 10.0
+    curveResolution = 20
+    fileName = "test.glb"
+    materialColor = $null
+    scale = 1.0
+} | ConvertTo-Json
 
-$bodyLines = (
-    "--$boundary",
-    "Content-Disposition: form-data; name=`"file`"; filename=`"complex-test.svg`"",
-    "Content-Type: image/svg+xml",
-    "",
-    $fileContent,
-    "--$boundary--"
-) -join $LF
-
-$headers = @{
-    "Content-Type" = "multipart/form-data; boundary=$boundary"
-}
+Write-Host "Request body: $requestBody" -ForegroundColor Yellow
 
 try {
-    $response = Invoke-RestMethod -Uri $uri -Method Post -Body $bodyLines -Headers $headers
-    Write-Host "Analysis Results:" -ForegroundColor Green
-    $response | ConvertTo-Json -Depth 10
+    $response = Invoke-RestMethod -Uri "http://localhost:6600/api/svgconverter/convert-content" -Method Post -Body $requestBody -ContentType "application/json"
+    Write-Host "Success: $($response | ConvertTo-Json)" -ForegroundColor Green
 } catch {
     Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host "Response: $($_.Exception.Response)" -ForegroundColor Yellow
+    Write-Host "Response: $($_.Exception.Response)" -ForegroundColor Red
 }

@@ -41,16 +41,6 @@ public class ConversionRequest
     public string? MaterialColor { get; set; }
 
     /// <summary>
-    /// Glass color in hex format (e.g., "#00BFFF")
-    /// </summary>
-    public string? GlassColor { get; set; }
-
-    /// <summary>
-    /// Frame color in hex format (e.g., "#65000B")
-    /// </summary>
-    public string? FrameColor { get; set; }
-
-    /// <summary>
     /// File name for the generated GLB file
     /// </summary>
     public string FileName { get; set; } = "converted_model.glb";

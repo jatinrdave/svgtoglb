@@ -55,12 +55,30 @@
     <div class="compact-content">
       <!-- SVG Preview -->
       <div class="preview-area">
-        <img 
-          class="svg-preview-image"
-          [src]="svgPreviewUrl"
-          [style.width]="isPreviewExpanded ? '100%' : '200px'"
-          [style.height]="isPreviewExpanded ? '250px' : 'auto'"
-          alt="SVG Preview">
+        <div class="svg-preview-container" 
+             [style.transform]="'scale(' + svgZoomLevel + ')'"
+             [style.transform-origin]="'top left'">
+          <img 
+            class="svg-preview-image"
+            [src]="svgPreviewUrl"
+            [style.width]="isPreviewExpanded ? '100%' : '200px'"
+            [style.height]="isPreviewExpanded ? '250px' : 'auto'"
+            alt="SVG Preview">
+        </div>
+        
+        <!-- Zoom Controls -->
+        <div class="zoom-controls">
+          <button mat-icon-button (click)="zoomIn()" title="Zoom In" [disabled]="svgZoomLevel >= 3">
+            <mat-icon>zoom_in</mat-icon>
+          </button>
+          <span class="zoom-level">{{ (svgZoomLevel * 100).toFixed(0) }}%</span>
+          <button mat-icon-button (click)="zoomOut()" title="Zoom Out" [disabled]="svgZoomLevel <= 0.25">
+            <mat-icon>zoom_out</mat-icon>
+          </button>
+          <button mat-icon-button (click)="resetZoom()" title="Reset Zoom">
+            <mat-icon>refresh</mat-icon>
+          </button>
+        </div>
       </div>
       
       <!-- File Analysis -->
@@ -83,36 +101,9 @@
     </div>
   </div>
 
-  <!-- Clean Color Selection UI -->
-  <div class="color-selection-section">
-    <div class="color-selection-header">
-      <h3>Choose Colors</h3>
-      <p>Select colors for your 3D model</p>
-    </div>
-    
-    <div class="color-options">
-      <div class="color-option">
-        <div class="color-preview" [style.background-color]="glassColor"></div>
-        <div class="color-details">
-          <label>Glass Color</label>
-          <input type="color" [(ngModel)]="glassColor" class="color-picker">
-          <span class="color-value">{{ glassColor }}</span>
-        </div>
-      </div>
-      
-      <div class="color-option">
-        <div class="color-preview" [style.background-color]="frameColor"></div>
-        <div class="color-details">
-          <label>Frame Color</label>
-          <input type="color" [(ngModel)]="frameColor" class="color-picker">
-          <span class="color-value">{{ frameColor }}</span>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Compact Conversion Options -->
-  <div class="compact-conversion-options">
+  <div *ngIf="selectedFile" class="compact-conversion-options">
     <div class="options-row">
       <div class="option-item">
         <label>Extrusion Depth</label>
@@ -143,11 +134,11 @@
   </div>
 
   <!-- Conversion Controls -->
-  <div class="conversion-controls">
+  <div *ngIf="selectedFile" class="conversion-controls">
     <button 
       mat-raised-button 
       color="primary" 
-      [disabled]="!selectedFile || isUploading"
+      [disabled]="isUploading"
       (click)="convertFile()"
       class="convert-button">
       <mat-icon *ngIf="!isUploading">3d_rotation</mat-icon>
@@ -157,7 +148,7 @@
 
     <button 
       mat-stroked-button 
-      *ngIf="selectedFile && !isUploading"
+      *ngIf="!isUploading"
       (click)="analyzeFile()"
       class="analyze-button">
       <mat-icon>analytics</mat-icon>

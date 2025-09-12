@@ -46,13 +46,7 @@ export class SvgConverterService {
       formData.append('scale', options.scale.toString());
     }
 
-    if (options.glassColor) {
-      formData.append('glassColor', options.glassColor);
-    }
-
-    if (options.frameColor) {
-      formData.append('frameColor', options.frameColor);
-    }
+    // Colors are now extracted from SVG analysis automatically
 
     this.updateProgress(25, 'Uploading file...');
 
@@ -233,6 +227,4 @@ export interface ConversionOptions {
   curveResolution?: number;
   materialColor?: string;
   scale?: number;
-  glassColor?: string;
-  frameColor?: string;
 }

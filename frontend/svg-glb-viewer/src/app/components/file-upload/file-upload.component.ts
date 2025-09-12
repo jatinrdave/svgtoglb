@@ -42,6 +42,7 @@ export class FileUploadComponent {
   svgPreviewUrl: string | null = null;
   svgContent: string = '';
   isPreviewExpanded = false;
+  svgZoomLevel = 1.0;
 
   // Conversion options
   extrusionDepth = 1.0;
@@ -49,9 +50,7 @@ export class FileUploadComponent {
   materialColor = '#808080';
   scale = 1.0;
   
-  // Color selection
-  glassColor = '#00BFFF';  // Light blue for glass
-  frameColor = '#65000B';  // Dark red/brown for frames
+  // Colors will be extracted from SVG analysis automatically
   showAdvancedOptions = false;
 
   // Progress tracking
@@ -155,9 +154,7 @@ export class FileUploadComponent {
       extrusionDepth: this.extrusionDepth,
       curveResolution: this.curveResolution,
       materialColor: this.materialColor,
-      scale: this.scale,
-      glassColor: this.glassColor,
-      frameColor: this.frameColor
+      scale: this.scale
     };
 
     this.svgConverter.convertSvgToGlb(this.selectedFile, options).subscribe({
@@ -272,6 +269,7 @@ export class FileUploadComponent {
     this.fileAnalysis = null;
     this.showAnalysis = false;
     this.isPreviewExpanded = false;
+    this.svgZoomLevel = 1.0;
     this.svgConverter.resetProgress();
 
     // Clear file input
@@ -279,5 +277,22 @@ export class FileUploadComponent {
     if (fileInput) {
       fileInput.value = '';
     }
+  }
+
+  // SVG Zoom Methods
+  zoomIn(): void {
+    if (this.svgZoomLevel < 3) {
+      this.svgZoomLevel = Math.min(3, this.svgZoomLevel + 0.25);
+    }
+  }
+
+  zoomOut(): void {
+    if (this.svgZoomLevel > 0.25) {
+      this.svgZoomLevel = Math.max(0.25, this.svgZoomLevel - 0.25);
+    }
+  }
+
+  resetZoom(): void {
+    this.svgZoomLevel = 1.0;
   }
 }

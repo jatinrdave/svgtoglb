@@ -14,6 +14,17 @@ public abstract class SvgElement
     public float FillOpacity { get; set; } = 1.0f;
     public float StrokeOpacity { get; set; } = 1.0f;
     public Matrix3x2 Transform { get; set; } = Matrix3x2.Identity;
+    
+    // Additional attributes storage for WMPC data and other attributes
+    public Dictionary<string, string> Attributes { get; set; } = new();
+
+    /// <summary>
+    /// Get an attribute value by name
+    /// </summary>
+    public string GetAttribute(string name)
+    {
+        return Attributes.TryGetValue(name, out var value) ? value : string.Empty;
+    }
 
     /// <summary>
     /// Convert this SVG element to 2D points for triangulation
