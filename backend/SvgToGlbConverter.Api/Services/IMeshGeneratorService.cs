@@ -52,5 +52,6 @@ public class MeshData
     public List<int> Indices { get; set; } = new List<int>();
     public List<string> ElementColors { get; set; } = new List<string>();
     public List<string> ElementIds { get; set; } = new List<string>(); // Track element ID for each triangle
+    public List<string> ElementLayers { get; set; } = new List<string>(); // Track layer classification (Frame, Glass, Sash, etc.)
     public BoundingBox BoundingBox { get; set; } = new BoundingBox();
 }
